@@ -1,180 +1,434 @@
 # Semantic Literature Search in Digital Library
 
-A web application that helps students and researchers discover relevant literature through semantic search. Instead of relying only on exact keyword matches, the system aims to retrieve works whose content is conceptually related to a natural-language query.
+A Python-based semantic literature search system that helps users discover relevant academic papers by meaning rather than relying only on exact keyword matches.
 
-**Project status:** Academic team project — development in progress.
-
----
+**Project status:** Academic team project — core database, ingestion, embedding, semantic retrieval, and FastAPI backend are implemented. A browser frontend is still in progress.
 
 ## Table of Contents
 
-- [Project Overview](#project-overview)
-- [Problem Statement](#problem-statement)
-- [Key Features](#key-features)
+- [Overview](#overview)
+- [Current Features](#current-features)
 - [How Semantic Search Works](#how-semantic-search-works)
-- [Functional Requirements](#functional-requirements)
-- [Application Pages](#application-pages)
 - [System Architecture](#system-architecture)
-- [Data Sources and APIs](#data-sources-and-apis)
 - [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
+- [Using the API](#using-the-api)
+- [Running the Search Pipeline](#running-the-search-pipeline)
+- [Testing](#testing)
+- [Data Sources](#data-sources)
+- [Project Documentation](#project-documentation)
+- [Limitations and Known Issues](#limitations-and-known-issues)
+- [Roadmap](#roadmap)
+- [Security](#security)
 - [Team](#team)
 
----
+## Overview
 
-## Project Overview
+Traditional keyword search can miss relevant publications when a query and a document express the same idea using different words or paraphrases. This project addresses that problem by combining:
 
-The project aims to develop a digital library web platform that aggregates literature from multiple sources and helps users discover relevant materials through semantic search.
+- Dense semantic vectors
+- Sparse lexical vectors
+- PostgreSQL full-text search
+- Reciprocal Rank Fusion
+- Optional cross-encoder reranking
 
-The platform is intended to support different types of textual materials, including:
+The current indexed corpus contains approximately 25,000 Computer Science papers collected from OpenAlex. Bibliographic metadata, authors, abstracts, citation counts, DOI values, landing pages, and PDF links are stored in PostgreSQL.
 
-- Academic publications and research papers
-- Books
-- Articles
-- Theses
-- Reports
-- Other relevant textual materials
+## Current Features
 
-For each available work, the application may display bibliographic metadata such as its title, authors, publication year, abstract or description, citation information, and a link to the original source. Users will also be able to navigate to author information and discover related works.
-
----
-
-## Problem Statement
-
-Traditional keyword-based search can miss relevant publications when a user's query and a document express the same idea using different words, synonyms, or paraphrases.
-
-The project addresses this limitation by using semantic representations of text. This should allow the application to retrieve literature based on meaning and conceptual similarity, rather than depending exclusively on literal keyword matches.
-
----
-
-## Key Features
-
-- Natural-language search interface
-- Semantic retrieval of literature based on the meaning of a query
-- Relevance-ranked search results, where supported by the search pipeline
-- Similar-work discovery (e.g. "more like this paper")
-- Detailed pages for individual works
-- Author pages with available author information
-- Links to original records and PDF files when available
-- Clear handling of empty results and external API errors
-
----
+- Natural-language semantic search
+- Dense, sparse, and keyword recall routes
+- Reciprocal Rank Fusion for combined ranking
+- Optional reranking with BGE-M3 reranker
+- Publication-year filtering
+- Low-confidence detection with popular-paper suggestions
+- Similar-work discovery
+- Work detail lookup
+- Author detail lookup
+- Author publication pagination and ordering
+- Most-cited popular-work fallback
+- PostgreSQL health and readiness checks
+- Interactive Swagger/OpenAPI documentation
+- CORS configuration for frontend integration
 
 ## How Semantic Search Works
 
-The planned semantic retrieval workflow consists of the following steps:
+```text
+OpenAlex records
+      ↓
+Text cleaning and normalization
+      ↓
+Title + abstract text
+      ↓
+BGE-M3 embedding model
+      ├── Dense vector: semantic meaning
+      └── Sparse vector: lexical importance
+      ↓
+PostgreSQL + pgvector + PostgreSQL full-text search
+      ↓
+Dense / sparse / keyword recall
+      ↓
+Reciprocal Rank Fusion
+      ↓
+Optional cross-encoder reranking
+      ↓
+Ranked papers, metadata, and author information
+```
 
-1. **Text preparation** — Prepare publication text, such as titles and abstracts, for processing.
-2. **Embedding generation** — Convert the prepared literature content into numerical vectors (embeddings) using an embedding model.
-3. **Vector storage** — Store each embedding together with an identifier that links it to the corresponding work or text segment.
-4. **Query processing** — Convert the user's natural-language query into an embedding using the same model and compatible encoding settings.
-5. **Similarity calculation** — Compare the query vector with stored vectors using cosine similarity.
-6. **Ranking and retrieval** — Sort candidates by similarity and return the most relevant works with their available metadata and source links.
+The implementation uses:
 
-Cosine similarity is used as a measure of vector similarity; a higher score indicates closer vector directions, but it should not be interpreted as a probability of relevance.
+1. `BAAI/bge-m3` for dense and sparse embeddings.
+2. A 1024-dimensional dense vector and cosine similarity.
+3. A PostgreSQL sparse vector for lexical retrieval.
+4. PostgreSQL full-text search for title and abstract keyword matching.
+5. Reciprocal Rank Fusion to combine the three recall routes.
+6. Optional `BAAI/bge-reranker-v2-m3` reranking for higher-quality ordering.
 
-> The exact embedding provider, model, vector dimensions, storage implementation, and retrieval parameters will be documented once finalized.
-
----
-
-## Functional Requirements
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-01 | The system shall allow users to enter a natural-language query through the search interface. | Must |
-| FR-02 | The system shall display search results ranked by relevance when relevance-ranked results are supported by the API. | Must |
-| FR-03 | The system shall display the title, author(s), publication year, and available description for each search result. | Must |
-| FR-04 | The system shall allow users to open a detailed page for a selected work. | Must |
-| FR-05 | The system shall display "more like this paper" results and suggest papers when no relevant results are found. | Must |
-| FR-06 | The system shall provide a Home page with a search interface as its primary element. | Must |
-| FR-07 | The Home page shall provide navigation to the main pages and search functionality. | Must |
-| FR-08 | The system shall provide a PDF link when a usable PDF URL is available. | Should |
-| FR-09 | The author page shall display the author's name and available additional information, such as affiliation or research topics. | Must |
-| FR-10 | The system shall perform semantic search by comparing the embedding vector of the user's natural-language query with pre-generated embedding vectors of indexed literature content, allowing retrieval of relevant works based on semantic meaning rather than exact keyword matches. | Must |
-
----
-
-## Application Pages
-
-The planned web application contains four main pages:
-
-1. **Home page** — the main search interface and navigation.
-2. **Search page** — the user's query and the list of ranked literature results.
-3. **Work entity page** — detailed information about a selected publication or other work.
-4. **Author entity page** — available information about an author and navigation to their works.
-
----
+Cosine similarity and reranker scores indicate ranking relevance but are not probabilities.
 
 ## System Architecture
 
-The application is planned as a web platform with several cooperating components:
+```text
+OpenAlex API
+      ↓
+Ingestion scripts
+      ↓
+PostgreSQL 16 database
+  ├── works
+  ├── authors
+  ├── work_authors
+  └── search_index (dense, sparse, and full-text vectors)
+      ↓
+Search engine
+  ├── Dense recall
+  ├── Sparse recall
+  ├── Keyword recall
+  └── Optional reranking
+      ↓
+FastAPI REST API
+      ↓
+Future web frontend / API client
+```
 
-- **Frontend** — Provides the user interface, search experience, result presentation, and navigation between pages.
-- **Backend** — Handles application logic, communication with external APIs, and data processing.
-- **Literature data source** — Supplies bibliographic records and related metadata.
-- **Semantic retrieval component** — Generates or requests embeddings, compares query and content vectors, and returns ranked candidates.
-- **Database and storage** — Stores normalized work and author information, source identifiers, and the data required to connect search results to their original records.
+### Implemented components
 
-> The architecture and implementation details may evolve during development. Final diagrams and technical decisions should be documented in [`docs/architecture.md`](docs/architecture.md).
+- **Data ingestion:** Retrieves and normalizes OpenAlex works and author metadata.
+- **Database:** PostgreSQL 16 with pgvector, running through Docker.
+- **Embeddings:** Locally generated BGE-M3 dense and sparse representations.
+- **Search:** Multi-route retrieval and optional reranking.
+- **Backend:** FastAPI endpoints for search, works, authors, health, and readiness.
 
----
+### Planned component
 
-## Data Sources and APIs
-
-### OpenAlex
-
-OpenAlex is the planned primary source for scholarly metadata. It provides information about works, authors, topics, institutions, and citations.
-
-### Embedding API
-
-An external embedding API is being considered for converting literature text and user queries into vectors. The project presentation discusses possible providers and models, including OpenAI embeddings, Cohere, Voyage, and BGE-M3 through a hosted provider.
-
-> The final provider and model have not yet been fixed in this README. They should be added here after the team makes its implementation decision.
-
-### Other datasets
-
-Open Library dumps and the Goodbooks-10k dataset were also considered as possible sources for book-related data. Their use in the final implementation is subject to the team's scope and data-integration decisions.
-
----
+- **Frontend:** A browser interface for search and entity pages is not yet connected to the API.
 
 ## Technology Stack
 
-The project presentation identifies PHP as a backend option and discusses PostgreSQL and MongoDB for data storage. React, Next.js, TypeScript, and CSS approaches were considered for the frontend.
+| Component | Technology |
+|---|---|
+| Language | Python 3.10+ |
+| REST API | FastAPI, Uvicorn |
+| Database | PostgreSQL 16 |
+| Vector storage | pgvector |
+| Embedding model | BAAI/bge-m3 |
+| Reranker | BAAI/bge-reranker-v2-m3 |
+| Embedding framework | FlagEmbedding, Transformers |
+| Data source | OpenAlex API |
+| Database container | Docker and Docker Compose |
+| Database client | psycopg |
+| API documentation | Swagger/OpenAPI |
 
-Because some technology choices are still under consideration, this section distinguishes options from confirmed implementation decisions. Update it as the team finalizes the stack.
+Python 3.12 and PyTorch 2.6 with CUDA 12.4 are used in the search team's tested environment. CPU-only execution is supported but slower.
 
-| Component | Technology / option |
-|-----------|---------------------|
-| Backend | PHP (presented backend option) |
-| Frontend | React / Next.js (considered options) |
-| Frontend language | JavaScript / TypeScript (considered options) |
-| Database | PostgreSQL and/or MongoDB (under consideration) |
-| Literature metadata | OpenAlex API |
-| Semantic search | Embedding API and cosine similarity |
+## Project Structure
 
----
+```text
+.
+├── api/                 # FastAPI application and routes
+├── database/            # PostgreSQL scripts and SQL schema
+├── docs/                # Team-specific implementation documentation
+├── ingestion/           # OpenAlex retrieval, cleaning, and storage scripts
+├── search/              # Embedding, indexing, retrieval, demo, and evaluation
+├── docker-compose.yml   # PostgreSQL 16 + pgvector service
+├── requirements.txt     # Shared ingestion/search dependencies
+└── requirements-api.txt # FastAPI dependencies
+```
 
 ## Getting Started
 
-The implementation setup instructions will be added when the team finalizes the application stack and creates the corresponding frontend and backend projects.
+### Prerequisites
 
-In the meantime, to get the project files:
+- Python 3.10 or newer
+- Docker Desktop
+- Docker Compose
+- An OpenAlex API key for new data ingestion
+- Optional NVIDIA GPU and compatible CUDA installation for faster embedding generation
+
+### 1. Clone the repository
 
 ```bash
-git clone <repository-url>
-cd semantic-literature-search
+git clone https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library.git
+cd -Semantic-Literature-Searching-in-Digital-Library
 ```
 
-> For now, there are no confirmed dependency installation or run commands. Once the application is implemented, this section should include prerequisites, environment variable configuration, database setup, and commands to start the frontend and backend.
+### 2. Create the environment file
 
----
+```bash
+cp .env.example .env
+```
+
+For API configuration, also use the sample CORS settings:
+
+```bash
+cp .env.example.api .env.api
+```
+
+Edit `.env` and set at least:
+
+```env
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=semantic_search
+POSTGRES_PORT=5432
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/semantic_search
+OPENALEX_API_KEY=your_openalex_api_key
+```
+
+Create `.env.api` or merge `.env.example.api` values into `.env`:
+
+```env
+CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+```
+
+Never commit `.env` or `.env.api`.
+
+### 3. Install dependencies
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-api.txt
+python -m pip install pytest httpx
+```
+
+For the fastest search setup, install a CUDA-enabled PyTorch build that matches the machine. CPU-only PyTorch is sufficient for the API and demo workflows but is slower for indexing.
+
+### 4. Start PostgreSQL
+
+Open Docker Desktop, wait for the Docker engine to start, and run:
+
+```bash
+python database/start_database.py
+```
+
+The Docker service exposes PostgreSQL on port `5432` by default. The database container uses the `pgvector/pgvector:pg16` image and initializes SQL files from `database/sql/`.
+
+Check the database:
+
+```bash
+python database/check_data.py
+```
+
+Use `python database/reset_database.py` only when intentionally deleting all database data.
+
+### 5. Build or import search data
+
+For a complete environment, either:
+
+- Import a PostgreSQL database dump containing works and embeddings; or
+- Run the ingestion scripts, then build the search index.
+
+```bash
+python ingestion/ingest.py
+python search/setup_schema.py
+python search/build_index.py
+```
+
+The BGE-M3 model is downloaded on first use. Embedding all 25,000 papers can take roughly 10–15 minutes on an RTX 4060 or several hours on CPU.
+
+Detailed database and ingestion instructions are available in:
+
+- [database/README.md](database/README.md)
+- [docs/README_JulietteINGESTIONandDATABASE.md](docs/README_JulietteINGESTIONandDATABASE.md)
+
+## Using the API
+
+Start the API from the repository root:
+
+```bash
+uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Open:
+
+- API information: http://localhost:8000/
+- Interactive Swagger documentation: http://localhost:8000/docs
+- Health check: http://localhost:8000/api/health
+- Readiness check: http://localhost:8000/api/ready
+
+### Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/health` | Basic API liveness check |
+| `GET` | `/api/ready` | PostgreSQL readiness check |
+| `GET` | `/api/search?q=...&k=10` | Semantic/hybrid search |
+| `GET` | `/api/works/{work_id}` | Work details |
+| `GET` | `/api/works/{work_id}/similar?k=10` | Similar works |
+| `GET` | `/api/works?k=10` | Most-cited works |
+| `GET` | `/api/authors/{author_id}` | Author details |
+| `GET` | `/api/authors/{author_id}/works?k=20&offset=0&order=recent` | Paginated author works |
+
+Example search:
+
+```bash
+curl "http://localhost:8000/api/search?q=machine%20learning%20in%20healthcare&k=10"
+```
+
+Example with filters:
+
+```bash
+curl "http://localhost:8000/api/search?q=climate%20change&year_from=2020&year_to=2025&k=20&rerank=true"
+```
+
+Example work lookup:
+
+```bash
+curl "http://localhost:8000/api/works/W2741809807"
+```
+
+For all parameters and response formats, see [api/README.md](api/README.md) and Swagger documentation at `/docs`.
+
+## Running the Search Pipeline
+
+Run the local search demonstration:
+
+```bash
+python search/search_demo.py
+```
+
+Run the known-item route evaluation:
+
+```bash
+python search/evaluate.py
+```
+
+Search configuration is stored in `search/config.py` and can be overridden through `.env`.
+
+| Variable | Default | Purpose |
+|---|---:|---|
+| `DATABASE_URL` | Local PostgreSQL URL | Database connection |
+| `EMBEDDING_MODEL_NAME` | `BAAI/bge-m3` | Dense/sparse embedding model |
+| `EMBEDDING_DIM` | `1024` | Dense vector dimension |
+| `EMBEDDING_DEVICE` | Automatic | `cuda` or `cpu` |
+| `EMBEDDING_BATCH_SIZE` | `32` | Embedding batch size |
+| `RERANKER_MODEL_NAME` | `BAAI/bge-reranker-v2-m3` | Optional reranker |
+| `SEARCH_RERANK` | `0` | Set to `1` to rerank by default |
+| `SEARCH_CANDIDATES` | `100` | Candidates recalled per route |
+| `SEARCH_WEIGHT_DENSE` | `1.0` | Dense route fusion weight |
+| `SEARCH_WEIGHT_SPARSE` | `1.0` | Sparse route fusion weight |
+| `SEARCH_WEIGHT_KEYWORD` | `1.0` | Keyword route fusion weight |
+| `SEARCH_MIN_SIMILARITY` | `0.40` | Low-confidence threshold |
+| `CORS_ORIGINS` | Local frontend URLs | Allowed API origins |
+
+More search implementation details are documented in [search/README.md](search/README.md).
+
+## Testing
+
+Run the available API test suite:
+
+```bash
+python -m pytest api/test_api.py -v
+```
+
+Check Python syntax:
+
+```bash
+python -m compileall api search database ingestion
+```
+
+Verify the FastAPI application without starting the server:
+
+```bash
+python -c "from api.main import app; print(app.title)"
+```
+
+Test coverage currently focuses on application startup, health checks, and search parameter validation. Database integration, retrieval quality, frontend behavior, and deployment tests should be expanded.
+
+## Data Sources
+
+### OpenAlex
+
+OpenAlex is the primary implemented source for:
+
+- Work metadata
+- Authors
+- Institutions and affiliations
+- Citation counts
+- DOI and publication URLs
+- PDF links where available
+
+The current corpus is an initial filtered subset: 25,000 Computer Science articles published from 2018–2025 with English abstracts, selected by citation count.
+
+OpenAlex use is subject to API terms and quota limits. The team may change the corpus scope as the project develops.
+
+### Considered but not confirmed
+
+Open Library dumps and the Goodbooks-10k dataset were considered for broader book retrieval. They are not part of the confirmed implementation documented above.
+
+## Project Documentation
+
+- [API documentation](api/README.md)
+- [Database documentation](database/README.md)
+- [Search and embedding documentation](search/README.md)
+- [Database and ingestion guide](docs/README_JulietteINGESTIONandDATABASE.md)
+- [Search implementation guide](docs/README_MapleEMBEDDINGandSEARCH.md)
+- [Backend API implementation guide](docs/README_YASIR_BACKEND_API.md)
+
+## Limitations and Known Issues
+
+- The user-facing web frontend is not yet implemented.
+- The current database is limited to 25,000 mostly Computer Science records.
+- Search quality depends on abstract availability and corpus coverage.
+- The embedding model must be downloaded locally before indexing or searching.
+- CPU-only embedding indexing can be slow.
+- Local reranking is slower than retrieval and may require a GPU for practical use.
+- OpenAlex and Hugging Face availability may affect ingestion or model downloads.
+- A retrieval quality benchmark and relevance-labelled evaluation set should be expanded.
+- Not every work has a PDF URL or complete author affiliation.
+- API, database, and search test coverage remains incomplete.
+- No deployment configuration or public demo is currently included.
+
+## Roadmap
+
+- [ ] Complete the web frontend
+- [ ] Connect frontend pages to the FastAPI endpoints
+- [ ] Expand the indexed corpus beyond the initial 25,000 papers
+- [ ] Add complete search and retrieval evaluation with Recall@K and NDCG
+- [ ] Improve relevance filtering and parameter tuning
+- [ ] Add a citation and bibliography export workflow
+- [ ] Add more API, database, ingestion, and integration tests
+- [ ] Add CI/CD and deployment configuration
+- [ ] Deploy a public demonstration if API quotas and hosting costs permit
+- [ ] Add a documented release and changelog process
+
+## Security
+
+- Store API keys and database passwords in `.env` only.
+- Never commit `.env`, database dumps, credentials, or API keys.
+- `.env` and `.env.api` must remain excluded from version control.
+- Change the default PostgreSQL password outside local development.
+- Restrict `CORS_ORIGINS` to trusted frontend origins in a deployment.
+- Review OpenAlex and Hugging Face usage policies before large-scale ingestion or deployment.
 
 ## Team
 
-Academic team project developed as part of the Content Management and Digital Library course.
+Academic team project developed for the Content Management and Digital Library course.
 
-- **Alina Blinova** — Analyst
-- **Juliette Rey** — Back-End
-- **Ekaterina Malinkina** — Front-End
-- **Imam Muhammad Yasir** — Back-End
-- **Maple** — Back-End
+| Team member | Role |
+|---|---|
+| Alina Blinova | Analyst |
+| Juliette Rey | Database and ingestion |
+| Ekaterina Malinkina | Frontend |
+| Imam Muhammad Yasir | Backend API |
+| Maple | Embeddings and semantic search |
