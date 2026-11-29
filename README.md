@@ -9,7 +9,9 @@ A Python-based semantic literature search system that helps users discover relev
 - [Overview](#overview)
 - [Current Features](#current-features)
 - [How Semantic Search Works](#how-semantic-search-works)
+- [Easy-to-Understand Architecture](#easy-to-understand-architecture)
 - [System Architecture](#system-architecture)
+- [Sample GUI](#sample-gui)
 - [Technology Stack](#technology-stack)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
@@ -85,6 +87,43 @@ The implementation uses:
 
 Cosine similarity and reranker scores indicate ranking relevance but are not probabilities.
 
+## Easy-to-Understand Architecture
+
+A simple way to understand the system is:
+
+```text
+┌────────────────────┐
+│ 1. OpenAlex        │  Provides papers and author metadata
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ 2. Ingestion       │  Cleans and organizes the information
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ 3. PostgreSQL      │  Stores papers, authors, and search vectors
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ 4. Search Engine   │  Uses meaning, keywords, and ranking
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ 5. FastAPI         │  Provides endpoints for web applications
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ 6. Web GUI         │  Displays search results and paper details
+└────────────────────┘
+```
+
+When a user enters a question, the system converts the question into an embedding, compares it with stored paper embeddings, combines semantic and keyword results, and presents the most relevant literature.
+
 ## System Architecture
 
 ```text
@@ -106,7 +145,7 @@ Search engine
       ↓
 FastAPI REST API
       ↓
-Future web frontend / API client
+Web frontend / API client
 ```
 
 ### Implemented components
@@ -117,9 +156,64 @@ Future web frontend / API client
 - **Search:** Multi-route retrieval and optional reranking.
 - **Backend:** FastAPI endpoints for search, works, authors, health, and readiness.
 
-### Planned component
+### In-progress component
 
-- **Frontend:** A browser interface for search and entity pages is not yet connected to the API.
+- **Frontend:** A browser interface for search and entity pages is still being developed and connected to the API.
+
+## Sample GUI
+
+> The following diagram is a planned interface layout and not a screenshot of a completed frontend.
+
+### Home and search page
+
+```text
+┌──────────────────────────────────────────────────────────┐
+│  Semantic Literature Search                              │
+│                                                          │
+│  ┌────────────────────────────────────────────────────┐  │
+│  │ Search for papers by topic or natural language...  │  │
+│  └────────────────────────────────────────────────────┘  │
+│                    [ Search Literature ]                  │
+│                                                          │
+│  Year: [ 2018 ]  to  [ 2025 ]    Results: [ 10 ]        │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Search results page
+
+```text
+Search results for: "machine learning in healthcare"
+
+┌──────────────────────────────────────────────────────────┐
+│  1. Artificial Intelligence Applications in Healthcare   │
+│     Authors: A. Researcher, B. Scientist                 │
+│     Year: 2024  |  Citations: 250                         │
+│     [Open work]  [Find similar]  [View PDF]              │
+├──────────────────────────────────────────────────────────┤
+│  2. Machine Learning for Clinical Decision Support        │
+│     Authors: C. Author                                    │
+│     Year: 2023  |  Citations: 190                         │
+│     [Open work]  [Find similar]  [View PDF]              │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Work details page
+
+```text
+┌───────────────────────────────┬──────────────────────────┐
+│ Title                         │ OpenAlex Information     │
+│ Abstract                      │ • DOI                    │
+│ Publication year              │ • OpenAlex record        │
+│ Citation count                │ • PDF, if available      │
+│                               │ • Landing page           │
+│ Authors                       ├──────────────────────────┤
+│ • Author 1                    │ Similar works            │
+│ • Author 2                    │ • Related paper 1        │
+│                               │ • Related paper 2        │
+└───────────────────────────────┴──────────────────────────┘
+```
+
+The planned frontend will use the `/api/search`, `/api/works/{work_id}`, `/api/works/{work_id}/similar`, `/api/authors/{author_id}`, and author works endpoints.
 
 ## Technology Stack
 
