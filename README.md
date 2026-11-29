@@ -18,8 +18,6 @@ A Python-based semantic literature search system that helps users discover relev
 - [Testing](#testing)
 - [Data Sources](#data-sources)
 - [Project Documentation](#project-documentation)
-- [Limitations and Known Issues](#limitations-and-known-issues)
-- [Roadmap](#roadmap)
 - [Security](#security)
 - [Team](#team)
 
@@ -384,33 +382,6 @@ Open Library dumps and the Goodbooks-10k dataset were considered for broader boo
 - [Database and ingestion guide](docs/README_JulietteINGESTIONandDATABASE.md)
 - [Search implementation guide](docs/README_MapleEMBEDDINGandSEARCH.md)
 - [Backend API implementation guide](docs/README_YASIR_BACKEND_API.md)
-
-## Limitations and Known Issues
-
-- The user-facing web frontend is not yet implemented.
-- The current database is limited to 25,000 mostly Computer Science records.
-- Search quality depends on abstract availability and corpus coverage.
-- The embedding model must be downloaded locally before indexing or searching.
-- CPU-only embedding indexing can be slow.
-- Local reranking is slower than retrieval and may require a GPU for practical use.
-- OpenAlex and Hugging Face availability may affect ingestion or model downloads.
-- A retrieval quality benchmark and relevance-labelled evaluation set should be expanded.
-- Not every work has a PDF URL or complete author affiliation.
-- API, database, and search test coverage remains incomplete.
-- No deployment configuration or public demo is currently included.
-
-## Roadmap
-
-- [ ] Complete the web frontend
-- [ ] Connect frontend pages to the FastAPI endpoints
-- [ ] Expand the indexed corpus beyond the initial 25,000 papers
-- [ ] Add complete search and retrieval evaluation with Recall@K and NDCG
-- [ ] Improve relevance filtering and parameter tuning
-- [ ] Add a citation and bibliography export workflow
-- [ ] Add more API, database, ingestion, and integration tests
-- [ ] Add CI/CD and deployment configuration
-- [ ] Deploy a public demonstration if API quotas and hosting costs permit
-- [ ] Add a documented release and changelog process
 
 ## Security
 
