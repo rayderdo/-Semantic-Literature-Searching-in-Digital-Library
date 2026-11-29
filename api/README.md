@@ -31,7 +31,7 @@ A fully functional FastAPI REST layer for the Semantic Literature Search in Digi
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and configure the database.
+1. Copy `.env.example` and `.env.example.api` values into `.env`.
 2. Start the database:
 
 ```bash
@@ -51,6 +51,14 @@ uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 The interactive documentation is available at `http://localhost:8000/docs`.
+
+## Testing
+
+```bash
+python -m pip install httpx pytest
+python -m compileall api search database
+python -c "from api.main import app; print(app.title)"
+```
 
 ## Configuration
 

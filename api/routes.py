@@ -22,7 +22,7 @@ def _database_status() -> dict:
                 cursor.execute("SELECT count(*) FROM works")
                 work_count = cursor.fetchone()[0]
         return {"status": "ready", "database": "connected", "work_count": work_count}
-    except Exception as exc:
+    except psycopg.Error as exc:
         return {"status": "degraded", "database": "unavailable", "error": str(exc), "work_count": None}
 
 
@@ -53,28 +53,31 @@ def search_papers(
     try:
         return search(q, k=k, year_from=year_from, year_to=year_to, rerank=rerank)
     except psycopg.OperationalError as exc:
-        raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}") from exc
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Search failed: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Search failed") from exc
 
 
 @router.get("/works/{work_id}", tags=["works"])
 def get_work(work_id: str):
-    with psycopg.connect(config.DATABASE_URL) as conn:
-        row = conn.execute("""
-            SELECT w.id, w.title, w.abstract, w.publication_year, w.cited_by_count, w.doi,
-                   w.type, w.landing_page_url, w.pdf_url,
-                   coalesce(json_agg(json_build_object(
-                       'id', a.id, 'name', a.name, 'affiliation', a.affiliation,
-                       'position', wa.author_position
-                   ) ORDER BY wa.author_position) FILTER (WHERE a.id IS NOT NULL), '[]'::json)
-                   AS authors
-            FROM works w
-            LEFT JOIN work_authors wa ON wa.work_id = w.id
-            LEFT JOIN authors a ON a.id = wa.author_id
-            WHERE w.id = %s
-            GROUP BY w.id
-        """, (work_id,),).fetchone()
+    try:
+        with psycopg.connect(config.DATABASE_URL) as conn:
+            row = conn.execute("""
+                SELECT w.id, w.title, w.abstract, w.publication_year, w.cited_by_count, w.doi,
+                       w.type, w.landing_page_url, w.pdf_url,
+                       coalesce(json_agg(json_build_object(
+                           'id', a.id, 'name', a.name, 'affiliation', a.affiliation,
+                           'position', wa.author_position
+                       ) ORDER BY wa.author_position) FILTER (WHERE a.id IS NOT NULL), '[]'::json)
+                       AS authors
+                FROM works w
+                LEFT JOIN work_authors wa ON wa.work_id = w.id
+                LEFT JOIN authors a ON a.id = wa.author_id
+                WHERE w.id = %s
+                GROUP BY w.id
+            """, (work_id,),).fetchone()
+    except psycopg.OperationalError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
     if row is None:
         raise HTTPException(status_code=404, detail="Work not found")
@@ -86,7 +89,11 @@ def get_work(work_id: str):
 
 @router.get("/works/{work_id}/similar", tags=["works"])
 def get_similar_works(work_id: str, k: int = Query(10, ge=1, le=100)):
-    return {"work_id": work_id, "results": similar_works(work_id, k=k)}
+    try:
+        results = similar_works(work_id, k=k)
+    except psycopg.OperationalError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
+    return {"work_id": work_id, "results": results}
 
 
 @router.get("/works", tags=["works"])
@@ -97,16 +104,22 @@ def list_popular_works(
 ):
     if year_from is not None and year_to is not None and year_from > year_to:
         raise HTTPException(status_code=422, detail="year_from cannot be greater than year_to")
-    return popular_works(k, year_from=year_from, year_to=year_to)
+    try:
+        return popular_works(k, year_from=year_from, year_to=year_to)
+    except psycopg.OperationalError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
 
 @router.get("/authors/{author_id}", tags=["authors"])
 def get_author(author_id: str):
-    with psycopg.connect(config.DATABASE_URL) as conn:
-        row = conn.execute("""
-            SELECT id, name, affiliation, works_count, cited_by_count, h_index
-            FROM authors WHERE id = %s
-        """, (author_id,)).fetchone()
+    try:
+        with psycopg.connect(config.DATABASE_URL) as conn:
+            row = conn.execute("""
+                SELECT id, name, affiliation, works_count, cited_by_count, h_index
+                FROM authors WHERE id = %s
+            """, (author_id,)).fetchone()
+    except psycopg.OperationalError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
     if row is None:
         raise HTTPException(status_code=404, detail="Author not found")
@@ -126,21 +139,25 @@ def get_author_works(
     if order == "cited":
         order_sql = "w.cited_by_count DESC, w.publication_year DESC NULLS LAST"
 
-    with psycopg.connect(config.DATABASE_URL) as conn:
-        author = conn.execute("SELECT id FROM authors WHERE id = %s", (author_id,)).fetchone()
-        if author is None:
-            raise HTTPException(status_code=404, detail="Author not found")
+    try:
+        with psycopg.connect(config.DATABASE_URL) as conn:
+            author = conn.execute("SELECT id FROM authors WHERE id = %s", (author_id,)).fetchone()
+            if author is None:
+                raise HTTPException(status_code=404, detail="Author not found")
 
-        rows = conn.execute(f"""
-            SELECT w.id, w.title, w.abstract, w.publication_year, w.cited_by_count, w.doi,
-                   w.type, w.landing_page_url, w.pdf_url
-            FROM works w
-            JOIN work_authors wa ON wa.work_id = w.id
-            WHERE wa.author_id = %s
-            ORDER BY {order_sql}
-            LIMIT %s OFFSET %s
-        """, (author_id, k, offset)).fetchall()
+            rows = conn.execute(f"""
+                SELECT w.id, w.title, w.abstract, w.publication_year, w.cited_by_count, w.doi,
+                       w.type, w.landing_page_url, w.pdf_url
+                FROM works w
+                JOIN work_authors wa ON wa.work_id = w.id
+                WHERE wa.author_id = %s
+                ORDER BY {order_sql}
+                LIMIT %s OFFSET %s
+            """, (author_id, k, offset)).fetchall()
+    except psycopg.OperationalError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
     columns = ["work_id", "title", "abstract", "publication_year", "cited_by_count", "doi",
                "type", "landing_page_url", "pdf_url"]
-    return {"author_id": author_id, "offset": offset, "limit": k, "results": [dict(zip(columns, row)) for row in rows]}
+    return {"author_id": author_id, "offset": offset, "limit": k,
+            "results": [dict(zip(columns, row)) for row in rows]}
