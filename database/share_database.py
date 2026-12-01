@@ -1,6 +1,6 @@
 """Share the database with the team: "export" = make the dump file, "import" = load it."""
 
-ACTION = "export"
+ACTION = "import"
 
 import os
 import shutil

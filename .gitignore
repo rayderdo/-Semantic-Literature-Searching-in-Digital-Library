@@ -25,3 +25,5 @@ build/
 # Operating systems.
 .DS_Store
 Thumbs.db
+
+.env.api
