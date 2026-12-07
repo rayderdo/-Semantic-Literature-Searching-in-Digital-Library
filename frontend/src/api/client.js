@@ -38,12 +38,13 @@ export function getWork(workId) {
 }
 
 export function getSimilarWorks(workId, { k = 10 } = {}) {
-  return request(`/api/works/${encodeURIComponent(workId)}/similar?k=${k}`);
+  const params = new URLSearchParams({ k: String(k) });
+  return request(`/api/works/${encodeURIComponent(workId)}/similar?${params.toString()}`);
 }
 
-export function getPopularWorks({ k = 10, yearFrom, yearTo } = {}) {
-  const params = new URLSearchParams();
-  params.set("k", String(k));
+export function searchWorks({ q, k = 10, yearFrom, yearTo } = {}) {
+  const params = new URLSearchParams({ k: String(k) });
+  if (q !== undefined && q !== null && q.trim() !== "") params.set("q", q.trim());
   if (yearFrom !== undefined && yearFrom !== null && yearFrom !== "") {
     params.set("year_from", String(yearFrom));
   }
@@ -51,6 +52,15 @@ export function getPopularWorks({ k = 10, yearFrom, yearTo } = {}) {
     params.set("year_to", String(yearTo));
   }
   return request(`/api/works?${params.toString()}`);
+}
+
+export function getPopularWorks({ k = 10, yearFrom, yearTo } = {}) {
+  return searchWorks({ k, yearFrom, yearTo });
+}
+
+export function searchAuthors({ q, k = 10 } = {}) {
+  const params = new URLSearchParams({ q: q.trim(), k: String(k) });
+  return request(`/api/authors?${params.toString()}`);
 }
 
 export function getAuthor(authorId) {

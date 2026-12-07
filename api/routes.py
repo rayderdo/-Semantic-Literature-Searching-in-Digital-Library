@@ -13,6 +13,15 @@ from search.retriever import popular_works, search, similar_works
 router = APIRouter()
 
 
+WORK_COLUMNS = [
+    "work_id", "title", "abstract", "publication_year", "cited_by_count", "doi",
+    "type", "landing_page_url", "pdf_url", "authors",
+]
+AUTHOR_COLUMNS = [
+    "author_id", "name", "affiliation", "works_count", "cited_by_count", "h_index",
+]
+
+
 def _database_status() -> dict:
     try:
         with psycopg.connect(config.DATABASE_URL, connect_timeout=3) as conn:
@@ -75,16 +84,14 @@ def get_work(work_id: str):
                 LEFT JOIN authors a ON a.id = wa.author_id
                 WHERE w.id = %s
                 GROUP BY w.id
-            """, (work_id,),).fetchone()
+            """, (work_id,)).fetchone()
     except psycopg.OperationalError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
     if row is None:
         raise HTTPException(status_code=404, detail="Work not found")
 
-    columns = ["work_id", "title", "abstract", "publication_year", "cited_by_count", "doi",
-               "type", "landing_page_url", "pdf_url", "authors"]
-    return dict(zip(columns, row))
+    return dict(zip(WORK_COLUMNS, row))
 
 
 @router.get("/works/{work_id}/similar", tags=["works"])
@@ -97,17 +104,72 @@ def get_similar_works(work_id: str, k: int = Query(10, ge=1, le=100)):
 
 
 @router.get("/works", tags=["works"])
-def list_popular_works(
+def list_works(
+    q: str | None = Query(None, min_length=1, max_length=500, description="Optional title substring"),
     k: int = Query(10, ge=1, le=100),
     year_from: int | None = Query(None, ge=0, le=3000),
     year_to: int | None = Query(None, ge=0, le=3000),
 ):
+    """List popular works, or search for works by a case-insensitive title substring."""
     if year_from is not None and year_to is not None and year_from > year_to:
         raise HTTPException(status_code=422, detail="year_from cannot be greater than year_to")
+
     try:
-        return popular_works(k, year_from=year_from, year_to=year_to)
+        if q is None:
+            return popular_works(k, year_from=year_from, year_to=year_to)
+
+        conditions = ["w.title ILIKE %s"]
+        params: list[object] = [f"%{q}%"]
+        if year_from is not None:
+            conditions.append("w.publication_year >= %s")
+            params.append(year_from)
+        if year_to is not None:
+            conditions.append("w.publication_year <= %s")
+            params.append(year_to)
+        params.append(k)
+
+        with psycopg.connect(config.DATABASE_URL) as conn:
+            rows = conn.execute(f"""
+                SELECT w.id, w.title, w.abstract, w.publication_year, w.cited_by_count, w.doi,
+                       w.type, w.landing_page_url, w.pdf_url,
+                       coalesce(json_agg(json_build_object(
+                           'id', a.id, 'name', a.name, 'affiliation', a.affiliation,
+                           'position', wa.author_position
+                       ) ORDER BY wa.author_position) FILTER (WHERE a.id IS NOT NULL), '[]'::json)
+                       AS authors
+                FROM works w
+                LEFT JOIN work_authors wa ON wa.work_id = w.id
+                LEFT JOIN authors a ON a.id = wa.author_id
+                WHERE {' AND '.join(conditions)}
+                GROUP BY w.id
+                ORDER BY w.cited_by_count DESC NULLS LAST,
+                         w.publication_year DESC NULLS LAST, w.title ASC
+                LIMIT %s
+            """, tuple(params)).fetchall()
+        return [dict(zip(WORK_COLUMNS, row)) for row in rows]
     except psycopg.OperationalError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
+
+
+@router.get("/authors", tags=["authors"])
+def search_authors(
+    q: str = Query(..., min_length=1, max_length=500, description="Author name substring"),
+    k: int = Query(10, ge=1, le=100),
+):
+    """Find authors by case-insensitive name substring; no matches return an empty list."""
+    try:
+        with psycopg.connect(config.DATABASE_URL) as conn:
+            rows = conn.execute("""
+                SELECT id, name, affiliation, works_count, cited_by_count, h_index
+                FROM authors
+                WHERE name ILIKE %s
+                ORDER BY cited_by_count DESC NULLS LAST, name ASC
+                LIMIT %s
+            """, (f"%{q}%", k)).fetchall()
+    except psycopg.OperationalError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
+
+    return [dict(zip(AUTHOR_COLUMNS, row)) for row in rows]
 
 
 @router.get("/authors/{author_id}", tags=["authors"])
@@ -124,8 +186,7 @@ def get_author(author_id: str):
     if row is None:
         raise HTTPException(status_code=404, detail="Author not found")
 
-    columns = ["author_id", "name", "affiliation", "works_count", "cited_by_count", "h_index"]
-    return dict(zip(columns, row))
+    return dict(zip(AUTHOR_COLUMNS, row))
 
 
 @router.get("/authors/{author_id}/works", tags=["authors"])
@@ -157,7 +218,6 @@ def get_author_works(
     except psycopg.OperationalError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
-    columns = ["work_id", "title", "abstract", "publication_year", "cited_by_count", "doi",
-               "type", "landing_page_url", "pdf_url"]
+    columns = WORK_COLUMNS[:9]
     return {"author_id": author_id, "offset": offset, "limit": k,
             "results": [dict(zip(columns, row)) for row in rows]}

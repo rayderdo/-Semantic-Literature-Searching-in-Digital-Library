@@ -1,338 +1,219 @@
 import { useState } from "react";
 import {
   searchPapers,
+  searchWorks,
+  searchAuthors,
   getWork,
   getSimilarWorks,
-  getPopularWorks,
   getAuthor,
   getAuthorWorks,
   getReady,
 } from "./api/client";
 
-const preStyle = { background: "#f4f4f4", padding: 12, whiteSpace: "pre-wrap" };
-const subBoxStyle = (active) => ({
-  border: active ? "2px solid #646cff" : "1px solid #ccc",
-  borderRadius: 6,
-  padding: 12,
-  marginBottom: 12,
-  cursor: "pointer",
-});
+const preStyle = { background: "#f4f4f4", padding: 12, whiteSpace: "pre-wrap", overflowX: "auto" };
+const inputStyle = { minWidth: 240, padding: 8 };
 
 export default function App() {
-  const [mode, setMode] = useState("search");          // "search" | "popular" | "authors"
-  const [searchSubMode, setSearchSubMode] = useState("search"); // "search" | "work"
-  const [submitting, setSubmitting] = useState(false);
+  const [mode, setMode] = useState("search");
+  const [loading, setLoading] = useState(false);
+  const [readyData, setReadyData] = useState(null);
 
-  // --- Search sub-mode: papers ---
   const [query, setQuery] = useState("neural networks");
   const [yearFrom, setYearFrom] = useState("");
   const [yearTo, setYearTo] = useState("");
-  const [k, setK] = useState(10);
+  const [resultLimit, setResultLimit] = useState(10);
   const [rerank, setRerank] = useState(false);
   const [searchResults, setSearchResults] = useState(null);
   const [searchError, setSearchError] = useState(null);
 
-  // --- Search sub-mode: work by ID ---
+  const [titleQuery, setTitleQuery] = useState("");
+  const [workLimit, setWorkLimit] = useState(10);
+  const [works, setWorks] = useState(null);
   const [workId, setWorkId] = useState("");
-  const [similarK, setSimilarK] = useState(3);
-  const [workData, setWorkData] = useState(null);
-  const [similarData, setSimilarData] = useState(null);
+  const [workDetails, setWorkDetails] = useState(null);
+  const [similarWorks, setSimilarWorks] = useState(null);
   const [workError, setWorkError] = useState(null);
 
-  // --- Popular ---
-  const [popularK, setPopularK] = useState(5);
-  const [popularYearFrom, setPopularYearFrom] = useState("");
-  const [popularYearTo, setPopularYearTo] = useState("");
-  const [popularData, setPopularData] = useState(null);
-  const [popularError, setPopularError] = useState(null);
-
-  // --- Authors ---
-  const [authorId, setAuthorId] = useState("");
-  const [authorK, setAuthorK] = useState(20);
-  const [authorOffset, setAuthorOffset] = useState(0);
-  const [authorOrder, setAuthorOrder] = useState("recent");
-  const [authorData, setAuthorData] = useState(null);
-  const [authorWorksData, setAuthorWorksData] = useState(null);
+  const [authorQuery, setAuthorQuery] = useState("");
+  const [authorLimit, setAuthorLimit] = useState(10);
+  const [authors, setAuthors] = useState(null);
+  const [authorDetails, setAuthorDetails] = useState(null);
+  const [authorWorks, setAuthorWorks] = useState(null);
   const [authorError, setAuthorError] = useState(null);
 
-  // Footer
-  const [readyData, setReadyData] = useState(null);
-
-  const canSubmit =
-    mode === "search" && searchSubMode === "search" ? query.trim().length > 0
-    : mode === "search" && searchSubMode === "work" ? workId.trim().length > 0
-    : mode === "authors" ? authorId.trim().length > 0
-    : true;
-
-  async function handleSearchMode() {
+  async function runSearch(event) {
+    event.preventDefault();
+    setLoading(true);
     setSearchError(null);
     setSearchResults(null);
     try {
       const data = await searchPapers({
-        q: query,
-        k: Number(k),
-        yearFrom: yearFrom ? Number(yearFrom) : null,
-        yearTo: yearTo ? Number(yearTo) : null,
-        rerank,
+        q: query.trim(), k: Number(resultLimit),
+        yearFrom: yearFrom || null, yearTo: yearTo || null, rerank,
       });
       setSearchResults(data);
-    } catch (err) {
-      setSearchError(err.message);
-    }
-  }
-
-  async function handleWorkMode() {
-    setWorkError(null);
-    setWorkData(null);
-    setSimilarData(null);
-    try {
-      const [w, s] = await Promise.all([
-        getWork(workId.trim()),
-        getSimilarWorks(workId.trim(), { k: Number(similarK) }),
-      ]);
-      setWorkData(w);
-      setSimilarData(s);
-    } catch (err) {
-      setWorkError(err.message);
-    }
-  }
-
-  async function handlePopularMode() {
-    setPopularError(null);
-    setPopularData(null);
-    try {
-      const data = await getPopularWorks({
-        k: Number(popularK),
-        yearFrom: popularYearFrom ? Number(popularYearFrom) : null,
-        yearTo: popularYearTo ? Number(popularYearTo) : null,
-      });
-      setPopularData(data);
-    } catch (err) {
-      setPopularError(err.message);
-    }
-  }
-
-  async function handleAuthorsMode() {
-    setAuthorError(null);
-    setAuthorData(null);
-    setAuthorWorksData(null);
-    try {
-      const [a, w] = await Promise.all([
-        getAuthor(authorId.trim()),
-        getAuthorWorks(authorId.trim(), {
-          k: Number(authorK),
-          offset: Number(authorOffset),
-          order: authorOrder,
-        }),
-      ]);
-      setAuthorData(a);
-      setAuthorWorksData(w);
-    } catch (err) {
-      setAuthorError(err.message);
-    }
-  }
-
-  async function handleSubmit() {
-    if (!canSubmit || submitting) return;
-    setSubmitting(true);
-    try {
-      if (mode === "search") {
-        if (searchSubMode === "search") await handleSearchMode();
-        else await handleWorkMode();
-      } else if (mode === "popular") await handlePopularMode();
-      else if (mode === "authors") await handleAuthorsMode();
+    } catch (error) {
+      setSearchError(error.message);
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   }
 
-  async function handleGetReady() {
+  async function runWorkSearch(event) {
+    event.preventDefault();
+    setLoading(true);
+    setWorkError(null);
+    setWorks(null);
+    setWorkDetails(null);
+    setSimilarWorks(null);
+    try {
+      const data = await searchWorks({
+        q: titleQuery, k: Number(workLimit), yearFrom: yearFrom || null, yearTo: yearTo || null,
+      });
+      setWorks(data);
+    } catch (error) {
+      setWorkError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function openWork(id) {
+    setLoading(true);
+    setWorkError(null);
+    setWorkDetails(null);
+    setSimilarWorks(null);
+    setWorkId(id);
+    try {
+      const [details, similar] = await Promise.all([
+        getWork(id), getSimilarWorks(id, { k: 5 }),
+      ]);
+      setWorkDetails(details);
+      setSimilarWorks(similar.results ?? []);
+    } catch (error) {
+      setWorkError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function runAuthorSearch(event) {
+    event.preventDefault();
+    setLoading(true);
+    setAuthorError(null);
+    setAuthors(null);
+    setAuthorDetails(null);
+    setAuthorWorks(null);
+    try {
+      setAuthors(await searchAuthors({ q: authorQuery, k: Number(authorLimit) }));
+    } catch (error) {
+      setAuthorError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function openAuthor(id) {
+    setLoading(true);
+    setAuthorError(null);
+    setAuthorDetails(null);
+    setAuthorWorks(null);
+    try {
+      const [details, worksPage] = await Promise.all([
+        getAuthor(id), getAuthorWorks(id, { k: 20, offset: 0, order: "recent" }),
+      ]);
+      setAuthorDetails(details);
+      setAuthorWorks(worksPage);
+    } catch (error) {
+      setAuthorError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function checkReady() {
     try {
       setReadyData(await getReady());
-    } catch (err) {
-      setReadyData({ error: err.message });
+    } catch (error) {
+      setReadyData({ error: error.message });
     }
   }
 
   const tabStyle = (active) => ({
-    padding: "8px 16px",
-    marginRight: 8,
-    border: "1px solid #ccc",
-    background: active ? "#646cff" : "#fff",
-    color: active ? "#fff" : "#222",
-    cursor: "pointer",
-    borderRadius: 4,
+    padding: "9px 16px", marginRight: 8, border: "1px solid #ccc",
+    background: active ? "#646cff" : "white", color: active ? "white" : "#222",
+    borderRadius: 4, cursor: "pointer",
   });
 
   return (
-    <main>
+    <main style={{ maxWidth: 1000, margin: "32px auto", padding: "0 16px", fontFamily: "sans-serif" }}>
       <h1>Semantic Literature Search</h1>
+      <nav aria-label="Main navigation" style={{ marginBottom: 24 }}>
+        <button style={tabStyle(mode === "search")} onClick={() => setMode("search")}>Semantic search</button>
+        <button style={tabStyle(mode === "works")} onClick={() => setMode("works")}>Find a paper</button>
+        <button style={tabStyle(mode === "authors")} onClick={() => setMode("authors")}>Find an author</button>
+      </nav>
 
-      {/* Top-level tabs */}
-      <div style={{ marginBottom: 16 }}>
-        <button style={tabStyle(mode === "search")} onClick={() => setMode("search")}>Search</button>
-        <button style={tabStyle(mode === "popular")} onClick={() => setMode("popular")}>Popular papers</button>
-        <button style={tabStyle(mode === "authors")} onClick={() => setMode("authors")}>Authors</button>
-      </div>
+      {mode === "search" && <section>
+        <h2>Search papers by topic</h2>
+        <form onSubmit={runSearch} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "end" }}>
+          <label>Topic or question<br /><input style={inputStyle} value={query} onChange={(e) => setQuery(e.target.value)} required maxLength={500} /></label>
+          <label>From year<br /><input type="number" min="0" max="3000" value={yearFrom} onChange={(e) => setYearFrom(e.target.value)} /></label>
+          <label>To year<br /><input type="number" min="0" max="3000" value={yearTo} onChange={(e) => setYearTo(e.target.value)} /></label>
+          <label>Results<br /><input type="number" min="1" max="100" value={resultLimit} onChange={(e) => setResultLimit(e.target.value)} /></label>
+          <label><input type="checkbox" checked={rerank} onChange={(e) => setRerank(e.target.checked)} /> Rerank</label>
+          <button type="submit" disabled={loading}>Search</button>
+        </form>
+        {searchError && <p role="alert" style={{ color: "crimson" }}>{searchError}</p>}
+        {searchResults && <pre style={preStyle}>{JSON.stringify(searchResults, null, 2)}</pre>}
+      </section>}
 
-      <section>
-        {mode === "search" && (
-          <>
-            {/* Sub-section A: Search papers — always visible */}
-            <div
-              onClick={() => setSearchSubMode("search")}
-              onFocus={() => setSearchSubMode("search")}
-              style={subBoxStyle(searchSubMode === "search")}
-            >
-              <label>
-                <input
-                  type="radio"
-                  name="searchSubMode"
-                  checked={searchSubMode === "search"}
-                  onChange={() => setSearchSubMode("search")}
-                />{" "}
-                <b>Search papers</b>
-              </label>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-                <label>
-                  Query:{" "}
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search for papers by topic or natural language…"
-                    style={{ width: 400 }}
-                  />
-                </label>
-                <div style={{ display: "flex", gap: 12 }}>
-                  <label>Year from:{" "}<input type="number" value={yearFrom} onChange={(e) => setYearFrom(e.target.value)} min="0" max="3000" /></label>
-                  <label>Year to:{" "}<input type="number" value={yearTo} onChange={(e) => setYearTo(e.target.value)} min="0" max="3000" /></label>
-                  <label>Results (k):{" "}<input type="number" value={k} onChange={(e) => setK(e.target.value)} min="1" max="100" /></label>
-                  <label><input type="checkbox" checked={rerank} onChange={(e) => setRerank(e.target.checked)} /> Use Reranker</label>
-                </div>
-              </div>
-            </div>
+      {mode === "works" && <section>
+        <h2>Find a paper by title</h2>
+        <p>Enter part of a title, or leave it blank to browse popular papers.</p>
+        <form onSubmit={runWorkSearch} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "end" }}>
+          <label>Title contains<br /><input style={inputStyle} value={titleQuery} onChange={(e) => setTitleQuery(e.target.value)} maxLength={500} /></label>
+          <label>From year<br /><input type="number" min="0" max="3000" value={yearFrom} onChange={(e) => setYearFrom(e.target.value)} /></label>
+          <label>To year<br /><input type="number" min="0" max="3000" value={yearTo} onChange={(e) => setYearTo(e.target.value)} /></label>
+          <label>Results<br /><input type="number" min="1" max="100" value={workLimit} onChange={(e) => setWorkLimit(e.target.value)} /></label>
+          <button type="submit" disabled={loading}>Find papers</button>
+        </form>
+        {workError && <p role="alert" style={{ color: "crimson" }}>{workError}</p>}
+        {works && <>
+          <h3>{works.length} result{works.length === 1 ? "" : "s"}</h3>
+          {works.map((work) => <article key={work.work_id} style={{ borderBottom: "1px solid #ddd", padding: "12px 0" }}>
+            <h4 style={{ margin: "0 0 6px" }}>{work.title}</h4>
+            <p style={{ margin: "0 0 8px" }}>{work.publication_year ?? "Year unknown"} · {work.cited_by_count ?? 0} citations · {work.work_id}</p>
+            <button type="button" onClick={() => openWork(work.work_id)} disabled={loading}>View paper and similar works</button>
+          </article>)}
+        </>}
+        {workDetails && <><h3>Paper details: {workId}</h3><pre style={preStyle}>{JSON.stringify(workDetails, null, 2)}</pre></>}
+        {similarWorks && <><h3>Similar papers</h3><pre style={preStyle}>{JSON.stringify(similarWorks, null, 2)}</pre></>}
+      </section>}
 
-            {/* Sub-section B: Work by ID — always visible */}
-            <div
-              onClick={() => setSearchSubMode("work")}
-              onFocus={() => setSearchSubMode("work")}
-              style={subBoxStyle(searchSubMode === "work")}
-            >
-              <label>
-                <input
-                  type="radio"
-                  name="searchSubMode"
-                  checked={searchSubMode === "work"}
-                  onChange={() => setSearchSubMode("work")}
-                />{" "}
-                <b>Work by ID</b>
-              </label>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-                <label>
-                  Work ID:{" "}
-                  <input
-                    value={workId}
-                    onChange={(e) => setWorkId(e.target.value)}
-                    placeholder="e.g. W3035035250"
-                    style={{ width: 300 }}
-                  />
-                </label>
-                <label>
-                  Similar results (k):{" "}
-                  <input type="number" value={similarK} onChange={(e) => setSimilarK(e.target.value)} min="1" max="100" />
-                </label>
-                <p style={{ fontSize: 12, color: "#666", margin: 0 }}>
-                  Submitting fetches both the work details and its similar works.
-                </p>
-              </div>
-            </div>
-          </>
-        )}
+      {mode === "authors" && <section>
+        <h2>Find an author by name</h2>
+        <form onSubmit={runAuthorSearch} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "end" }}>
+          <label>Name contains<br /><input style={inputStyle} value={authorQuery} onChange={(e) => setAuthorQuery(e.target.value)} required minLength={1} maxLength={500} /></label>
+          <label>Results<br /><input type="number" min="1" max="100" value={authorLimit} onChange={(e) => setAuthorLimit(e.target.value)} /></label>
+          <button type="submit" disabled={loading}>Find authors</button>
+        </form>
+        {authorError && <p role="alert" style={{ color: "crimson" }}>{authorError}</p>}
+        {authors && <>
+          <h3>{authors.length} result{authors.length === 1 ? "" : "s"}</h3>
+          {authors.map((author) => <article key={author.author_id} style={{ borderBottom: "1px solid #ddd", padding: "12px 0" }}>
+            <h4 style={{ margin: "0 0 6px" }}>{author.name}</h4>
+            <p style={{ margin: "0 0 8px" }}>{author.affiliation || "Affiliation unavailable"} · {author.cited_by_count ?? 0} citations · {author.author_id}</p>
+            <button type="button" onClick={() => openAuthor(author.author_id)} disabled={loading}>View author and papers</button>
+          </article>)}
+        </>}
+        {authorDetails && <><h3>Author details</h3><pre style={preStyle}>{JSON.stringify(authorDetails, null, 2)}</pre></>}
+        {authorWorks && <><h3>Recent papers</h3><pre style={preStyle}>{JSON.stringify(authorWorks.results, null, 2)}</pre></>}
+      </section>}
 
-        {mode === "popular" && (
-          <div style={{ display: "flex", gap: 12 }}>
-            <label>Results (k):{" "}<input type="number" value={popularK} onChange={(e) => setPopularK(e.target.value)} min="1" max="100" /></label>
-            <label>Year from:{" "}<input type="number" value={popularYearFrom} onChange={(e) => setPopularYearFrom(e.target.value)} min="0" max="3000" /></label>
-            <label>Year to:{" "}<input type="number" value={popularYearTo} onChange={(e) => setPopularYearTo(e.target.value)} min="0" max="3000" /></label>
-          </div>
-        )}
-
-        {mode === "authors" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <label>
-              Author ID:{" "}
-              <input
-                value={authorId}
-                onChange={(e) => setAuthorId(e.target.value)}
-                placeholder="e.g. A5030760311"
-                style={{ width: 300 }}
-              />
-            </label>
-            <div style={{ display: "flex", gap: 12 }}>
-              <label>Works per page (k):{" "}<input type="number" value={authorK} onChange={(e) => setAuthorK(e.target.value)} min="1" max="100" /></label>
-              <label>Offset:{" "}<input type="number" value={authorOffset} onChange={(e) => setAuthorOffset(e.target.value)} min="0" /></label>
-              <label>
-                Order:{" "}
-                <select value={authorOrder} onChange={(e) => setAuthorOrder(e.target.value)}>
-                  <option value="recent">recent</option>
-                  <option value="cited">cited</option>
-                </select>
-              </label>
-            </div>
-            <p style={{ fontSize: 12, color: "#666", margin: 0 }}>
-              Submitting fetches both the author details and one page of their works.
-            </p>
-          </div>
-        )}
-
-        <div style={{ marginTop: 16 }}>
-          <button onClick={handleSubmit} disabled={!canSubmit || submitting}>
-            {submitting ? "Loading…" : "Search"}
-          </button>
-        </div>
-      </section>
-
-      <section style={{ marginTop: 24 }}>
-        {mode === "search" && searchSubMode === "search" && (
-          <>
-            {searchError && <p style={{ color: "crimson" }}>Error: {searchError}</p>}
-            {searchResults && (
-              <>
-                <p>{searchResults.results?.length ?? 0} results for "{searchResults.query}"</p>
-                <pre style={preStyle}>{JSON.stringify(searchResults, null, 2)}</pre>
-              </>
-            )}
-          </>
-        )}
-
-        {mode === "search" && searchSubMode === "work" && (
-          <>
-            {workError && <p style={{ color: "crimson" }}>Error: {workError}</p>}
-            {workData && (<><h3>Work details</h3><pre style={preStyle}>{JSON.stringify(workData, null, 2)}</pre></>)}
-            {similarData && (<><h3>Similar works</h3><pre style={preStyle}>{JSON.stringify(similarData, null, 2)}</pre></>)}
-          </>
-        )}
-
-        {mode === "popular" && (
-          <>
-            {popularError && <p style={{ color: "crimson" }}>Error: {popularError}</p>}
-            {popularData && <pre style={preStyle}>{JSON.stringify(popularData, null, 2)}</pre>}
-          </>
-        )}
-
-        {mode === "authors" && (
-          <>
-            {authorError && <p style={{ color: "crimson" }}>Error: {authorError}</p>}
-            {authorData && (<><h3>Author details</h3><pre style={preStyle}>{JSON.stringify(authorData, null, 2)}</pre></>)}
-            {authorWorksData && (<><h3>Author works</h3><pre style={preStyle}>{JSON.stringify(authorWorksData, null, 2)}</pre></>)}
-          </>
-        )}
-      </section>
-
-      <footer style={{ marginTop: 48, fontSize: 12, color: "#888" }}>
-        <button onClick={handleGetReady} style={{ fontSize: 12 }}>Check /api/ready</button>
-        {readyData !== null && <span style={{ marginLeft: 8 }}>{JSON.stringify(readyData)}</span>}
+      <footer style={{ marginTop: 48, color: "#666" }}>
+        <button onClick={checkReady}>Check database readiness</button>
+        {readyData && <pre style={preStyle}>{JSON.stringify(readyData, null, 2)}</pre>}
       </footer>
     </main>
   );
