@@ -49,6 +49,11 @@ available at /docs/current frontend preview folder.
 
 ## Current issues
 
+1. Back-end does not support full pagination, it only gives the maximum of 100 results, and so the pagination is done in the front-end within these first 100 results (page offset is 20, so 5 pages is maximum). This is shown as "hey user, there are 100+ results! You can take a look at the top 100 matching results, filtered by citation count (if i remember correctly)! if you want to see more than a 100 results, make your query more precise!" 
+This is an issue, but it does not require current solving, because generally no one cares about ore than a 100 results.
+
+## Solved Issues
+
 ============================================================
 ## 05.12.2026 Additional backend requests needed (UX problem of unintuitive searching)
 - needs to be resolved by 07.12.2026 for me to continue my frontend part!
