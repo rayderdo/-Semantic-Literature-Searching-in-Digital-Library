@@ -49,7 +49,152 @@ available at /docs/current frontend preview folder.
 
 ## Current issues
 
-1. Back-end does not support full pagination, it only gives the maximum of 100 results, and so the pagination is done in the front-end within these first 100 results (page offset is 20, so 5 pages is maximum). This is shown as "hey user, there are 100+ results! You can take a look at the top 100 matching results, filtered by citation count (if i remember correctly)! if you want to see more than a 100 results, make your query more precise!" 
+09.12.2026
+
+1. There is some problem with database, where works are not connected with the authors properly (author's work count is null, whereas he has works and they are searchable in the Author tab.) For example, A5036808970 Ibomoiye Domor Mienye has 2 works (W4296079469, A5036808970) but his work count is Null
+
+2. There is a problem with requesting Author's works: the returned JSON-array idoesn't have all authors listed (like in regular work-search query). It misleads the user to think that the author they searched is the only one author of the work, whereas it is not true. Example: if you search works of "author_id": "A5036808970", this work will show up "work_id": "W4296079469", but it actually has more than 1 author.
+
+============================================================
+Hi [backend dev],
+
+Two small API inconsistencies from the frontend side — both
+are join/aggregate gaps in existing endpoints, not schema
+issues. Data is already in the DB (works, work_authors).
+
+---- 1. /api/authors/{id} returns null stats ----------------
+
+Currently:
+  GET /api/authors/A5036808970
+  -> { "author_id": "A5036808970",
+       "name": "Ibomoiye Domor Mienye",
+       "affiliation": "University of Johannesburg",
+       "works_count": null,
+       "cited_by_count": null,
+       "h_index": null }
+
+But the same author HAS works (visible at
+/api/authors/A5036808970/works). The fields are simply
+not being computed by the endpoint.
+
+Please populate them:
+
+  works_count    = COUNT of rows in work_authors for this author
+  cited_by_count = SUM(works.cited_by_count) for all works
+                   this author is linked to
+  h_index        = h-index computed from the citation
+                   distribution of this author's works
+                   (largest N where Nth most-cited paper
+                   has >= N citations)
+
+All three are cheap subqueries on the existing tables
+(works, work_authors). No schema change needed.
+
+---- 2. /api/authors/{id}/works omits `authors` -------------
+
+Currently /api/works/{id} returns:
+  { ..., "authors": [
+      { "id": "A5036808970", "name": "Ibomoiye Domor Mienye",
+        "affiliation": "University of Johannesburg", "position": 1 },
+      { "id": "A5091303313", "name": "Yanxia Sun",
+        "affiliation": "University of Johannesburg", "position": 2 }
+    ] }
+
+But /api/authors/{id}/works returns each work WITHOUT
+the "authors" array — making it look like the searched
+author is the sole author of the paper, when it isn't.
+
+Fix: apply the same LEFT JOIN work_authors + authors
+to the works SELECT in this endpoint, and assemble the
+authors array per work, ordered by position — same
+pattern as /api/works/{id} already uses.
+
+Response shape stays otherwise identical.
+
+---- 3. Popular authors list --------------------------------
+
+There is currently no way to get "top authors by citations".
+The author search endpoint (/api/authors?q=) requires q,
+so the frontend can't show a default popular-authors list
+on the Popular tab.
+
+Requested behavior — mirror /api/works exactly:
+
+  - GET /api/authors?k=<int, default 10, max 100>
+      q is OMITTED → return the top-k authors ordered by
+      cited_by_count DESC (NULLs last), name ASC.
+
+  - GET /api/authors?q=<substring>&k=<int>
+      q is PRESENT → current behavior (name search,
+      ordered by cited_by_count DESC). Unchanged.
+
+Same response object shape in both cases (author_id, name,
+affiliation, works_count, cited_by_count, h_index). Only
+difference is which query runs.
+
+When q is omitted, the SQL is roughly:
+
+  SELECT a.author_id, a.name, a.affiliation,
+         COUNT(wa.work_id)        AS works_count,
+         SUM(w.cited_by_count)    AS cited_by_count
+  FROM authors a
+  JOIN work_authors wa ON wa.author_id = a.author_id
+  JOIN works w        ON w.work_id   = wa.work_id
+  GROUP BY a.author_id, a.name, a.affiliation
+  ORDER BY cited_by_count DESC NULLS LAST, a.name ASC
+  LIMIT :k
+
+(h_index is computed the same way as in the fix for
+/api/authors/{id}.)
+
+Note this only produces meaningful results once Issue 1
+is fixed — otherwise every author has cited_by_count null
+and the ordering degenerates.
+
+---- Note: Issue 1 also affects /api/authors?q= ------------
+
+The same null-stats problem applies to the name-search
+endpoint. It currently claims to "order by citation count
+highest first", but since cited_by_count is null for every
+row, ordering is effectively arbitrary. Whichever aggregate
+query you write for /api/authors/{id}, please apply it to
+/api/authors?q= as well so the results are consistently
+ordered and the frontend list shows real citation counts
+instead of 0 for every match.
+
+---- 4. Please don't modify the frontend/ folder ----------
+
+Frontend files (everything under frontend/) are being
+actively developed on branch frontend/katya-ui. If you
+need to test a new API endpoint while working on this:
+
+  - Use Swagger UI at http://localhost:8000/docs, or
+  - Use curl / Postman / Python REPL directly against
+    http://localhost:8000, or
+  - If you really want a UI test, build it on a separate
+    branch (e.g. backend/testing-scratch) and DO NOT merge
+    it to main.
+
+Please don't commit to frontend/src/* from your working
+branch — it causes merge conflicts with the ongoing
+frontend work and I end up reverting it anyway. Thanks!
+
+---- Why both matter ----------------------------------------
+
+- (1) Users see "null" for works / citations / h-index on
+  every author profile. Looks broken.
+- (2) Users viewing an author's works conclude they are
+  the sole author of every paper — misleading on a
+  bibliography interface.
+
+Neither requires schema changes or re-ingestion. Both are
+isolated to the two endpoints above.
+
+============================================================
+
+(not big problems:)
+
+3. Back-end does not support full pagination, it only gives the maximum of 100 results, and so the pagination is done in the front-end within these first 100 results (page offset is 20, so 5 pages is maximum). This is shown as "hey user, there are 100+ results! You can take a look at the top 100 matching results, filtered by citation count (if i remember correctly)! if you want to see more than a 100 results, make your query more precise!" 
 This is an issue, but it does not require current solving, because generally no one cares about ore than a 100 results.
 
 ## Solved Issues
