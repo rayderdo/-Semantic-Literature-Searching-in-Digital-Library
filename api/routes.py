@@ -22,6 +22,23 @@ AUTHOR_COLUMNS = [
 ]
 
 
+def _h_index(citation_counts) -> int:
+    """Compute an author's h-index from per-work citation counts."""
+    return sum(
+        1 for rank, citations in enumerate(
+            sorted((count or 0 for count in citation_counts), reverse=True), start=1
+        ) if citations >= rank
+    )
+
+
+def _author_response(row) -> dict:
+    author_id, name, affiliation, works_count, cited_by_count, citation_counts = row
+    return dict(zip(AUTHOR_COLUMNS, (
+        author_id, name, affiliation, works_count, cited_by_count,
+        _h_index(citation_counts or []),
+    )))
+
+
 def _database_status() -> dict:
     try:
         with psycopg.connect(config.DATABASE_URL, connect_timeout=3) as conn:
@@ -153,23 +170,37 @@ def list_works(
 
 @router.get("/authors", tags=["authors"])
 def search_authors(
-    q: str = Query(..., min_length=1, max_length=500, description="Author name substring"),
+    q: str | None = Query(None, min_length=1, max_length=500, description="Optional author name substring"),
     k: int = Query(10, ge=1, le=100),
 ):
-    """Find authors by case-insensitive name substring; no matches return an empty list."""
+    """Search authors by name, or list the most-cited authors when q is omitted."""
     try:
         with psycopg.connect(config.DATABASE_URL) as conn:
-            rows = conn.execute("""
-                SELECT id, name, affiliation, works_count, cited_by_count, h_index
-                FROM authors
-                WHERE name ILIKE %s
-                ORDER BY cited_by_count DESC NULLS LAST, name ASC
+            params: list[object] = []
+            name_filter = ""
+            if q is not None:
+                name_filter = "WHERE a.name ILIKE %s"
+                params.append(f"%{q}%")
+            params.append(k)
+            rows = conn.execute(f"""
+                SELECT a.id, a.name, a.affiliation,
+                       COUNT(DISTINCT wa.work_id) AS works_count,
+                       COALESCE(SUM(w.cited_by_count), 0) AS cited_by_count,
+                       COALESCE(array_agg(w.cited_by_count ORDER BY w.cited_by_count DESC)
+                           FILTER (WHERE w.id IS NOT NULL), ARRAY[]::integer[]) AS citation_counts
+                FROM authors a
+                LEFT JOIN work_authors wa ON wa.author_id = a.id
+                LEFT JOIN works w ON w.id = wa.work_id
+                {name_filter}
+                GROUP BY a.id
+                {"HAVING COUNT(DISTINCT wa.work_id) > 0" if q is None else ""}
+                ORDER BY cited_by_count DESC NULLS LAST, a.name ASC
                 LIMIT %s
-            """, (f"%{q}%", k)).fetchall()
+            """, tuple(params)).fetchall()
     except psycopg.OperationalError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
-    return [dict(zip(AUTHOR_COLUMNS, row)) for row in rows]
+    return [_author_response(row) for row in rows]
 
 
 @router.get("/authors/{author_id}", tags=["authors"])
@@ -177,8 +208,16 @@ def get_author(author_id: str):
     try:
         with psycopg.connect(config.DATABASE_URL) as conn:
             row = conn.execute("""
-                SELECT id, name, affiliation, works_count, cited_by_count, h_index
-                FROM authors WHERE id = %s
+                SELECT a.id, a.name, a.affiliation,
+                       COUNT(DISTINCT wa.work_id) AS works_count,
+                       COALESCE(SUM(w.cited_by_count), 0) AS cited_by_count,
+                       COALESCE(array_agg(w.cited_by_count ORDER BY w.cited_by_count DESC)
+                           FILTER (WHERE w.id IS NOT NULL), ARRAY[]::integer[]) AS citation_counts
+                FROM authors a
+                LEFT JOIN work_authors wa ON wa.author_id = a.id
+                LEFT JOIN works w ON w.id = wa.work_id
+                WHERE a.id = %s
+                GROUP BY a.id
             """, (author_id,)).fetchone()
     except psycopg.OperationalError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
@@ -186,7 +225,7 @@ def get_author(author_id: str):
     if row is None:
         raise HTTPException(status_code=404, detail="Author not found")
 
-    return dict(zip(AUTHOR_COLUMNS, row))
+    return _author_response(row)
 
 
 @router.get("/authors/{author_id}/works", tags=["authors"])
@@ -208,16 +247,23 @@ def get_author_works(
 
             rows = conn.execute(f"""
                 SELECT w.id, w.title, w.abstract, w.publication_year, w.cited_by_count, w.doi,
-                       w.type, w.landing_page_url, w.pdf_url
+                       w.type, w.landing_page_url, w.pdf_url,
+                       coalesce(json_agg(json_build_object(
+                           'id', a.id, 'name', a.name, 'affiliation', a.affiliation,
+                           'position', wa.author_position
+                       ) ORDER BY wa.author_position) FILTER (WHERE a.id IS NOT NULL), '[]'::json)
+                       AS authors
                 FROM works w
-                JOIN work_authors wa ON wa.work_id = w.id
-                WHERE wa.author_id = %s
+                JOIN work_authors author_link ON author_link.work_id = w.id
+                LEFT JOIN work_authors wa ON wa.work_id = w.id
+                LEFT JOIN authors a ON a.id = wa.author_id
+                WHERE author_link.author_id = %s
+                GROUP BY w.id
                 ORDER BY {order_sql}
                 LIMIT %s OFFSET %s
             """, (author_id, k, offset)).fetchall()
     except psycopg.OperationalError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
-    columns = WORK_COLUMNS[:9]
     return {"author_id": author_id, "offset": offset, "limit": k,
-            "results": [dict(zip(columns, row)) for row in rows]}
+            "results": [dict(zip(WORK_COLUMNS, row)) for row in rows]}
