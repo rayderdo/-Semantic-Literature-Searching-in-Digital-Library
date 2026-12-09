@@ -58,9 +58,10 @@ available at /docs/current frontend preview folder.
 ============================================================
 Hi [backend dev],
 
-Two small API inconsistencies from the frontend side — both
-are join/aggregate gaps in existing endpoints, not schema
-issues. Data is already in the DB (works, work_authors).
+Three small API items and one process request from the
+frontend side. All three API items are join/aggregate gaps
+in existing endpoints — no schema changes, no re-ingestion.
+The data is already in the DB (works, work_authors).
 
 ---- 1. /api/authors/{id} returns null stats ----------------
 
@@ -79,117 +80,142 @@ not being computed by the endpoint.
 
 Please populate them:
 
-  works_count    = COUNT of rows in work_authors for this author
-  cited_by_count = SUM(works.cited_by_count) for all works
+  works_count    = COUNT(DISTINCT work_id) from work_authors
+                   where author_id = this author
+  cited_by_count = SUM(works.cited_by_count) over all works
                    this author is linked to
-  h_index        = h-index computed from the citation
-                   distribution of this author's works
-                   (largest N where Nth most-cited paper
-                   has >= N citations)
+                   (standard convention — a paper's full
+                   citation count goes to every co-author,
+                   same as OpenAlex / Google Scholar)
+  h_index        = computed in Python from this author's
+                   works: sort cited_by_count descending,
+                   find the largest N where the Nth most-
+                   cited paper has >= N citations
 
 All three are cheap subqueries on the existing tables
 (works, work_authors). No schema change needed.
+
+Verify with:
+  GET /api/authors/A5036808970
+  Expected:
+    works_count:    2
+    cited_by_count: 2945  (1753 + 1192)
+    h_index:        2
+
+Same fix applies to /api/authors?q= (name search). It
+currently claims to "order by citation count highest first",
+but since cited_by_count is null for every row, the
+ordering is effectively arbitrary. Please apply the same
+aggregation to that endpoint's response so name-search
+results also show real citation counts and are actually
+ordered by them.
 
 ---- 2. /api/authors/{id}/works omits `authors` -------------
 
 Currently /api/works/{id} returns:
   { ..., "authors": [
       { "id": "A5036808970", "name": "Ibomoiye Domor Mienye",
-        "affiliation": "University of Johannesburg", "position": 1 },
+        "affiliation": "University of Johannesburg",
+        "position": 1 },
       { "id": "A5091303313", "name": "Yanxia Sun",
-        "affiliation": "University of Johannesburg", "position": 2 }
+        "affiliation": "University of Johannesburg",
+        "position": 2 }
     ] }
 
 But /api/authors/{id}/works returns each work WITHOUT
-the "authors" array — making it look like the searched
-author is the sole author of the paper, when it isn't.
+an "authors" array — making it look like the searched
+author is the sole author of every paper, when they
+often aren't.
 
-Fix: apply the same LEFT JOIN work_authors + authors
-to the works SELECT in this endpoint, and assemble the
+Fix: apply the same LEFT JOIN work_authors + authors to
+the works SELECT in this endpoint, and assemble the
 authors array per work, ordered by position — same
-pattern as /api/works/{id} already uses.
+pattern /api/works/{id} already uses.
 
-Response shape stays otherwise identical.
+The only change to the response is the addition of the
+"authors" array on each work item. All other fields stay
+exactly as they are. Existing callers that don't read
+"authors" are unaffected (purely additive change).
 
 ---- 3. Popular authors list --------------------------------
 
-There is currently no way to get "top authors by citations".
-The author search endpoint (/api/authors?q=) requires q,
-so the frontend can't show a default popular-authors list
-on the Popular tab.
+There is currently no way to fetch "top authors by
+citations". The author search endpoint (/api/authors?q=)
+requires q, so the frontend can't show a default
+popular-authors list on the Popular tab.
 
 Requested behavior — mirror /api/works exactly:
 
   - GET /api/authors?k=<int, default 10, max 100>
       q is OMITTED → return the top-k authors ordered by
-      cited_by_count DESC (NULLs last), name ASC.
+      cited_by_count DESC (NULLs last), then name ASC.
 
   - GET /api/authors?q=<substring>&k=<int>
-      q is PRESENT → current behavior (name search,
-      ordered by cited_by_count DESC). Unchanged.
+      q is PRESENT → current behavior (name search).
+      Unchanged, just receives the aggregation fix
+      from Issue 1.
 
-Same response object shape in both cases (author_id, name,
-affiliation, works_count, cited_by_count, h_index). Only
-difference is which query runs.
+Response object shape identical in both cases:
+  { author_id, name, affiliation,
+    works_count, cited_by_count, h_index }
 
 When q is omitted, the SQL is roughly:
 
   SELECT a.author_id, a.name, a.affiliation,
-         COUNT(wa.work_id)        AS works_count,
-         SUM(w.cited_by_count)    AS cited_by_count
+         COUNT(DISTINCT wa.work_id) AS works_count,
+         SUM(w.cited_by_count)      AS cited_by_count
   FROM authors a
   JOIN work_authors wa ON wa.author_id = a.author_id
-  JOIN works w        ON w.work_id   = wa.work_id
+  JOIN works w        ON w.work_id     = wa.work_id
   GROUP BY a.author_id, a.name, a.affiliation
   ORDER BY cited_by_count DESC NULLS LAST, a.name ASC
   LIMIT :k
 
-(h_index is computed the same way as in the fix for
-/api/authors/{id}.)
+h_index is computed in Python after the query returns —
+same approach as in Issue 1 — and merged into each
+response object.
 
-Note this only produces meaningful results once Issue 1
-is fixed — otherwise every author has cited_by_count null
-and the ordering degenerates.
+Making q optional is backward compatible: existing calls
+that pass q keep working identically.
 
----- Note: Issue 1 also affects /api/authors?q= ------------
+Note this item depends on Issue 1 — without the
+aggregation fix, every cited_by_count is null and the
+DESC ordering degenerates. So please land Issue 1 first
+(or together with Issue 3).
 
-The same null-stats problem applies to the name-search
-endpoint. It currently claims to "order by citation count
-highest first", but since cited_by_count is null for every
-row, ordering is effectively arbitrary. Whichever aggregate
-query you write for /api/authors/{id}, please apply it to
-/api/authors?q= as well so the results are consistently
-ordered and the frontend list shows real citation counts
-instead of 0 for every match.
+---- Why these matter --------------------------------------
 
----- 4. Please don't modify the frontend/ folder ----------
+  (1) Users see "null" for works / citations / h-index on
+      every author profile and every author search result.
+      Looks broken.
 
-Frontend files (everything under frontend/) are being
-actively developed on branch frontend/katya-ui. If you
-need to test a new API endpoint while working on this:
+  (2) Users viewing an author's works conclude they are
+      the sole author of every paper — misleading on a
+      bibliography interface.
+
+  (3) Users have no way to browse popular authors — the
+      Popular tab can only show papers, not authors.
+
+None of the three requires schema changes or re-ingestion.
+All are isolated to the endpoints above.
+
+---- 4. Process request — please don't modify frontend/ ----
+
+Frontend files (everything under frontend/) are actively
+being developed on branch frontend/katya-ui. If you need
+to test a new API endpoint while working on the above:
 
   - Use Swagger UI at http://localhost:8000/docs, or
   - Use curl / Postman / Python REPL directly against
     http://localhost:8000, or
   - If you really want a UI test, build it on a separate
-    branch (e.g. backend/testing-scratch) and DO NOT merge
+    branch (e.g. backend/testing-scratch) and do not merge
     it to main.
 
 Please don't commit to frontend/src/* from your working
-branch — it causes merge conflicts with the ongoing
-frontend work and I end up reverting it anyway. Thanks!
-
----- Why both matter ----------------------------------------
-
-- (1) Users see "null" for works / citations / h-index on
-  every author profile. Looks broken.
-- (2) Users viewing an author's works conclude they are
-  the sole author of every paper — misleading on a
-  bibliography interface.
-
-Neither requires schema changes or re-ingestion. Both are
-isolated to the two endpoints above.
-
+branch — it creates merge conflicts with the ongoing
+frontend work, so it would get reverted to keep the branch
+clean. Thanks!
 ============================================================
 
 (not big problems:)
