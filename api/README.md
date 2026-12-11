@@ -26,7 +26,7 @@ A FastAPI REST layer for the Semantic Literature Search in Digital Library proje
 | GET | `/api/works?q=...&k=10&year_from=...&year_to=...` | Search titles; omit `q` to list popular works |
 | GET | `/api/works/{work_id}` | Work details, including ordered authors |
 | GET | `/api/works/{work_id}/similar?k=10` | Similar works |
-| GET | `/api/authors?q=...&k=10` | Search authors; omit `q` to list popular authors |
+| GET | `/api/authors?q=...&k=10&year_from=...&year_to=...` | Search authors; omit `q` to list popular authors; optional year filter |
 | GET | `/api/authors/{author_id}` | Author details and computed metrics |
 | GET | `/api/authors/{author_id}/works?k=20&offset=0&order=recent` | Author works, including ordered co-authors |
 

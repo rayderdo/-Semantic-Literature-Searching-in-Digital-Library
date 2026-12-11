@@ -172,15 +172,39 @@ def list_works(
 def search_authors(
     q: str | None = Query(None, min_length=1, max_length=500, description="Optional author name substring"),
     k: int = Query(10, ge=1, le=100),
+    year_from: int | None = Query(None, ge=0, le=3000),
+    year_to: int | None = Query(None, ge=0, le=3000),
 ):
-    """Search authors by name, or list the most-cited authors when q is omitted."""
+    """Search authors by name, or list the most-cited authors when q is omitted.
+
+    Optional year_from / year_to restrict both the set of works counted toward
+    the author's metrics AND which authors appear: only authors with at least
+    one work in the year range are returned.
+    """
+    if year_from is not None and year_to is not None and year_from > year_to:
+        raise HTTPException(status_code=422, detail="year_from cannot be greater than year_to")
+
     try:
         with psycopg.connect(config.DATABASE_URL) as conn:
             params: list[object] = []
-            name_filter = ""
+            conditions: list[str] = []
             if q is not None:
-                name_filter = "WHERE a.name ILIKE %s"
+                conditions.append("a.name ILIKE %s")
                 params.append(f"%{q}%")
+            if year_from is not None:
+                conditions.append("w.publication_year >= %s")
+                params.append(year_from)
+            if year_to is not None:
+                conditions.append("w.publication_year <= %s")
+                params.append(year_to)
+
+            where_clause = "WHERE " + " AND ".join(conditions) if conditions else ""
+            has_year_filter = year_from is not None or year_to is not None
+            having_clause = (
+                "HAVING COUNT(DISTINCT wa.work_id) > 0"
+                if (q is None or has_year_filter) else ""
+            )
+
             params.append(k)
             rows = conn.execute(f"""
                 SELECT a.id, a.name, a.affiliation,
@@ -191,9 +215,9 @@ def search_authors(
                 FROM authors a
                 LEFT JOIN work_authors wa ON wa.author_id = a.id
                 LEFT JOIN works w ON w.id = wa.work_id
-                {name_filter}
+                {where_clause}
                 GROUP BY a.id
-                {"HAVING COUNT(DISTINCT wa.work_id) > 0" if q is None else ""}
+                {having_clause}
                 ORDER BY cited_by_count DESC NULLS LAST, a.name ASC
                 LIMIT %s
             """, tuple(params)).fetchall()
