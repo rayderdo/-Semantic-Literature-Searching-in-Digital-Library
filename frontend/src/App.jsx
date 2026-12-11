@@ -13,6 +13,7 @@ import {
 } from "./api/client";
 import PagedList, { FETCH_LIMIT } from "./components/PagedList";
 import Spinner from "./components/Spinner";
+import { PaperCard, AuthorCard } from "./components/Cards";
 
 // Keep papers whose dense similarity is at least this fraction of the best match's similarity.
 const SIMILARITY_THRESHOLD_RATIO = 0.8;
@@ -37,7 +38,6 @@ const AUTHOR_WORKS_OFFSET = 0;
 // Submit-capable keys (all three live inside the Explore tab now).
 const SUBMIT_TABS = ["papers", "popularWorks", "popularAuthors"];
 
-const preStyle = { background: "#f4f4f4", padding: 12, whiteSpace: "pre-wrap" };
 const subBoxStyle = (active) => ({
   border: active ? "2px solid #646cff" : "1px solid #ccc",
   borderRadius: 6,
@@ -57,9 +57,9 @@ const hintStyle = {
 // ---------- Header formatting helpers ----------
 function formatYearRange(from, to) {
   if (from && to && from === to) return String(from);
-  if (from && to) return `from ${from} to ${to}`;
+  if (from && to) return `${from}-${to}`;
   if (from) return `from ${from}`;
-  if (to) return `to ${to}`;
+  if (to) return `up to ${to}`;
   return "";
 }
 
@@ -87,8 +87,6 @@ function formatPopularAuthorsHeader(snapshot) {
 }
 
 // ---------- Year clamping ----------
-// Empty / null → "". Non-numeric → "". Otherwise clamp into [MIN_YEAR, MAX_YEAR]
-// and return as a string, ready to reflect back into the input.
 function normalizeYearInput(raw) {
   if (raw === "" || raw === null || raw === undefined) return "";
   const n = Number(raw);
@@ -96,14 +94,47 @@ function normalizeYearInput(raw) {
   return String(Math.min(MAX_YEAR, Math.max(MIN_YEAR, Math.floor(n))));
 }
 
-// Normalize a raw similarK input into an integer in [SIMILAR_K_MIN, SIMILAR_K_MAX].
 function clampSimilarK(raw) {
   const n = Number(raw);
   if (!Number.isFinite(n)) return SIMILAR_K_DEFAULT;
   return Math.min(SIMILAR_K_MAX, Math.max(SIMILAR_K_MIN, Math.floor(n)));
 }
 
-function SlowMessage() {
+// ---------- Initial state from URL ----------
+// Read once at mount. Subsequent in-app navigation does not update the URL.
+function readInitialFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const view = params.get("view");
+    const id = params.get("id");
+    if (id && view === "paper") {
+      return {
+        mode: "searchSpecific",
+        specificSubMode: "papers",
+        workSelected: { id },
+        authorSelected: null,
+      };
+    }
+    if (id && view === "author") {
+      return {
+        mode: "searchSpecific",
+        specificSubMode: "authors",
+        workSelected: null,
+        authorSelected: { id },
+      };
+    }
+  } catch {
+    // ignore — fall through to defaults
+  }
+  return {
+    mode: "explore",
+    specificSubMode: "papers",
+    workSelected: null,
+    authorSelected: null,
+  };
+}
+
+function SlowMessage({ reranked }) {
   return (
     <p
       style={{
@@ -115,12 +146,14 @@ function SlowMessage() {
         textAlign: "center",
       }}
     >
-            This search is taking longer than usual. Reranked queries can take 2–3 minutes — the model is loading and scoring candidates. Thank you for your patience.
+      {reranked
+        ? "This search is taking longer than usual. Reranked queries can take 2–3 minutes — the model is loading and scoring candidates. Thank you for your patience."
+        : "This search is taking longer than usual. The embedding model may still be loading — the first queries of a session can take a while. Thank you for your patience."}
     </p>
   );
 }
 
-function LoadingIndicator({ label, showSlowMessage }) {
+function LoadingIndicator({ label, showSlowMessage, slowReranked = false }) {
   return (
     <div style={{ textAlign: "center", margin: "16px 0 24px" }}>
       <span
@@ -135,15 +168,17 @@ function LoadingIndicator({ label, showSlowMessage }) {
         <Spinner size={16} />
         <span>{label}</span>
       </span>
-      {showSlowMessage && <SlowMessage />}
+      {showSlowMessage && <SlowMessage reranked={slowReranked} />}
     </div>
   );
 }
 
 export default function App() {
-  const [mode, setMode] = useState("explore"); // "explore" | "searchSpecific"
+  const initial = useMemo(() => readInitialFromUrl(), []);
+
+  const [mode, setMode] = useState(initial.mode); // "explore" | "searchSpecific"
   const [exploreSubMode, setExploreSubMode] = useState("search"); // "search" | "popularWorks" | "popularAuthors"
-  const [specificSubMode, setSpecificSubMode] = useState("papers"); // "papers" | "authors"
+  const [specificSubMode, setSpecificSubMode] = useState(initial.specificSubMode); // "papers" | "authors"
 
   // Realtime loading flags (Find a paper suggestions, Authors live search).
   const [workLoading, setWorkLoading] = useState(false);
@@ -185,7 +220,7 @@ export default function App() {
 
   // Paper-by-title search (Search specific → Papers)
   const [workQuery, setWorkQuery] = useState("");
-  const [workSelected, setWorkSelected] = useState(null);
+  const [workSelected, setWorkSelected] = useState(initial.workSelected);
   const [similarK, setSimilarK] = useState(SIMILAR_K_DEFAULT);
   const [workResults, setWorkResults] = useState(null);
   const [workData, setWorkData] = useState(null);
@@ -209,7 +244,7 @@ export default function App() {
 
   // Author-by-name search (Search specific → Authors)
   const [authorQuery, setAuthorQuery] = useState("");
-  const [authorSelected, setAuthorSelected] = useState(null);
+  const [authorSelected, setAuthorSelected] = useState(initial.authorSelected);
   const [authorOrder, setAuthorOrder] = useState("recent");
   const [authorResults, setAuthorResults] = useState(null);
   const [authorData, setAuthorData] = useState(null);
@@ -290,9 +325,6 @@ export default function App() {
 
   const displayedSearchResults = showOnlyRelevant ? relevantSearchResults : allSearchResults;
 
-  // Empty-state messages for the Search papers results block.
-  // - raw-empty (backend returned nothing) → suggest editing the query
-  // - raw non-empty but "Best matches only" filtered all → suggest unchecking
   const searchEmptyMessage =
     allSearchResults.length === 0
       ? "No results found. Try editing your query."
@@ -305,7 +337,6 @@ export default function App() {
     return popularAuthorsData.filter((a) => (a.cited_by_count ?? 0) >= min);
   }, [popularAuthorsData, popularAuthorsMinCitations]);
 
-  // Empty-state messages for Popular authors / Popular papers.
   const popularAuthorsEmptyMessage =
     !popularAuthorsData || popularAuthorsData.length === 0
       ? "No results found. Try editing your query."
@@ -520,9 +551,6 @@ export default function App() {
     if (mode !== "explore") return;
 
     if (exploreSubMode === "search") {
-      // Empty query → skip the semantic search (would 422) and fall back to
-      // Popular papers, reusing whatever year params are already set there.
-      // Nothing in the semantic search form is touched.
       if (query.trim() === "") {
         setExploreSubMode("popularWorks");
         await handlePopularWorks();
@@ -589,7 +617,7 @@ export default function App() {
 
   return (
     <main>
-      <h1>Semantic Literature Search</h1>
+      <h1>Academic Papers: Semantic Search</h1>
 
       <div style={{ marginBottom: 16 }}>
         <button style={tabStyle(mode === "explore")} onClick={() => setMode("explore")}>Explore</button>
@@ -700,9 +728,9 @@ export default function App() {
                   />
                 </label>
                 <p style={hintStyle}>Typing a title shows suggestions below. Selecting one fetches details and similar papers.</p>
-                {workSelected && (
+                {workSelected && (workData?.title || workSelected.title) && (
                   <p style={hintStyle}>
-                    Showing details for: <b>{workSelected.title}</b>. Edit the search box to pick a different paper.
+                    Showing details for: <b>{workData?.title || workSelected.title}</b>. Edit the search box to pick a different paper.
                   </p>
                 )}
               </div>
@@ -725,16 +753,16 @@ export default function App() {
                     style={{ width: 300 }}
                   />
                 </label>
-                <label>Order:{" "}
+                <label>Sorting order:{" "}
                   <select value={authorOrder} onChange={(e) => setAuthorOrder(e.target.value)}>
-                    <option value="recent">recent</option>
-                    <option value="cited">cited</option>
+                    <option value="recent">recency</option>
+                    <option value="cited">citations</option>
                   </select>
                 </label>
                 <p style={hintStyle}>Typing a name shows suggestions below. Selecting one fetches details and papers.</p>
-                {authorSelected && (
+                {authorSelected && (authorData?.name || authorSelected.name) && (
                   <p style={hintStyle}>
-                    Showing details for: <b>{authorSelected.name}</b>. Edit the search box to pick a different author.
+                    Showing details for: <b>{authorData?.name || authorSelected.name}</b>. Edit the search box to pick a different author.
                   </p>
                 )}
               </div>
@@ -753,6 +781,7 @@ export default function App() {
                 <LoadingIndicator
                   label={submitLabel}
                   showSlowMessage={submitSlow[currentSubmitTab]}
+                  slowReranked={!!submitParams.current[currentSubmitTab]?.rerank}
                 />
               </div>
             )}
@@ -763,10 +792,10 @@ export default function App() {
       <section style={{ marginTop: 24 }}>
         {/* Realtime loading — only in the corresponding Search-specific sub-mode */}
         {mode === "searchSpecific" && specificSubMode === "papers" && workLoading && (
-          <LoadingIndicator label="Searching papers…" showSlowMessage={realtimeSlow} />
+          <LoadingIndicator label="Searching papers…" showSlowMessage={realtimeSlow} slowReranked={false} />
         )}
         {mode === "searchSpecific" && specificSubMode === "authors" && authorLoading && (
-          <LoadingIndicator label="Searching authors…" showSlowMessage={realtimeSlow} />
+          <LoadingIndicator label="Searching authors…" showSlowMessage={realtimeSlow} slowReranked={false} />
         )}
 
         {/* Explore → Semantic search results */}
@@ -778,7 +807,7 @@ export default function App() {
                 <h3>{formatPaperSearchHeader(lastPaperSearch, showOnlyRelevant)}</h3>
                 <PagedList
                   items={displayedSearchResults}
-                  renderItem={(r) => <pre key={r.work_id} style={preStyle}>{JSON.stringify(r, null, 2)}</pre>}
+                  renderItem={(r) => <PaperCard key={r.work_id} paper={r} variant="regular" />}
                   emptyMessage={searchEmptyMessage}
                 />
               </>
@@ -795,7 +824,7 @@ export default function App() {
                 <h3>{formatPopularWorksHeader(lastPopularWorksSearch)}</h3>
                 <PagedList
                   items={popularData}
-                  renderItem={(r) => <pre key={r.work_id} style={preStyle}>{JSON.stringify(r, null, 2)}</pre>}
+                  renderItem={(r) => <PaperCard key={r.work_id} paper={r} variant="regular" />}
                   emptyMessage={popularPapersEmptyMessage}
                 />
               </>
@@ -812,7 +841,7 @@ export default function App() {
                 <h3>{formatPopularAuthorsHeader(lastPopularAuthorsSearch)}</h3>
                 <PagedList
                   items={filteredPopularAuthors}
-                  renderItem={(a) => <pre key={a.author_id} style={preStyle}>{JSON.stringify(a, null, 2)}</pre>}
+                  renderItem={(a) => <AuthorCard key={a.author_id} author={a} />}
                   emptyMessage={popularAuthorsEmptyMessage}
                 />
               </>
@@ -844,7 +873,12 @@ export default function App() {
               </div>
             )}
 
-            {workData && (<><h3>Paper details</h3><pre style={preStyle}>{JSON.stringify(workData, null, 2)}</pre></>)}
+            {workData && (
+              <>
+                <h3>Paper details</h3>
+                <PaperCard paper={workData} variant="full" />
+              </>
+            )}
 
             {similarData && (
               <>
@@ -852,16 +886,14 @@ export default function App() {
                 {shouldPaginateSimilar ? (
                   <PagedList
                     items={similarItems}
-                    renderItem={(s, i) => (
-                      <pre key={s?.work_id ?? i} style={preStyle}>{JSON.stringify(s, null, 2)}</pre>
-                    )}
+                    renderItem={(s) => <PaperCard key={s?.work_id} paper={s} variant="regular" />}
                   />
                 ) : similarItems !== null ? (
-                  similarItems.map((s, i) => (
-                    <pre key={s?.work_id ?? i} style={preStyle}>{JSON.stringify(s, null, 2)}</pre>
+                  similarItems.map((s) => (
+                    <PaperCard key={s?.work_id} paper={s} variant="regular" />
                   ))
                 ) : (
-                  <pre style={preStyle}>{JSON.stringify(similarData, null, 2)}</pre>
+                  <pre style={{ background: "#f4f4f4", padding: 12, whiteSpace: "pre-wrap" }}>{JSON.stringify(similarData, null, 2)}</pre>
                 )}
               </>
             )}
@@ -892,8 +924,30 @@ export default function App() {
               </div>
             )}
 
-            {authorData && (<><h3>Author details</h3><pre style={preStyle}>{JSON.stringify(authorData, null, 2)}</pre></>)}
-            {authorWorksData && (<><h3>Author papers</h3><pre style={preStyle}>{JSON.stringify(authorWorksData, null, 2)}</pre></>)}
+            {authorData && (
+              <>
+                <h3>Author details</h3>
+                <AuthorCard author={authorData} clickable={false} />
+              </>
+            )}
+
+            {authorWorksData && (
+              <>
+                <h3>Author papers</h3>
+                {Array.isArray(authorWorksData.results) && authorWorksData.results.length > 0 ? (
+                  authorWorksData.results.map((w) => (
+                    <PaperCard
+                      key={w.work_id}
+                      paper={w}
+                      variant="coauthor"
+                      searchedAuthorId={authorData?.author_id || authorSelected?.id}
+                    />
+                  ))
+                ) : (
+                  <p style={hintStyle}>No papers found for this author.</p>
+                )}
+              </>
+            )}
           </>
         )}
       </section>
