@@ -1,0 +1,626 @@
+/* ============================================================
+   FORM CONTROLS — buttons, inputs, selects, checkboxes.
+   ============================================================ */
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1.5px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-surface-raised);
+  color: var(--c-text-main);
+  font-family: var(--font-body);
+  font-size: var(--fs-normal);
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--c-surface-hover);
+  border-color: var(--c-border-strong);
+}
+
+button:focus {
+  outline: none;
+}
+
+button:focus-visible {
+  outline: none;
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-accent-bg-soft);
+  box-shadow: 0 0 0 3px var(--c-focus-ring);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- Bookmark Tabs ---------- */
+.tabs-container {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end; /* Aligns tabs to the bottom line */
+  gap: 4px;
+  border-bottom: 2px solid var(--c-accent);
+  margin-bottom: var(--sp-5);
+}
+
+button.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 32px 6px;
+  border-radius: 12px 12px 0 0;
+  border: none; /* Removed outline */
+  background: var(--c-accent-soft); /* Fully colored */
+  color: var(--c-text-main);
+  font-family: var(--font-accent);
+  font-size: var(--fs-normal);
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 4px; /* Creates the gap above the line for inactive tabs */
+  transition: all 0.2s ease;
+}
+
+button.tab-btn:hover:not(.active) {
+  background: color-mix(in srgb, var(--c-accent-soft) 80%, white);
+}
+
+button.tab-btn.active {
+  background: var(--c-accent);
+  color: var(--c-text-on-accent);
+  margin-bottom: -2px; /* Pulls the tab down to perfectly cover the border */
+  padding-top: 12px; /* Makes the active tab taller */
+  padding-bottom: 10px; 
+  font-size: var(--fs-page-header);
+}
+
+/* ---------- Primary button ---------- */
+button.btn-primary {
+  font-family: var(--font-accent);
+  font-size: var(--fs-page-header);
+  letter-spacing: 0.2px;
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-text-on-accent);
+}
+
+button.btn-primary:hover:not(:disabled) {
+  background: var(--c-accent-hover);
+  border-color: var(--c-accent-hover);
+}
+
+/* ---------- Small button ---------- */
+button.btn-sm {
+  padding: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-small);
+}
+
+/* ---------- Show more / less ---------- */
+button.show-more-btn {
+  display: inline;
+  padding: 0;
+  margin: var(--sp-2) 0 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--c-accent);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  box-shadow: none;
+  align-self: flex-start;
+}
+
+button.show-more-btn:hover,
+button.show-more-btn:focus-visible {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--c-accent-hover);
+  text-decoration: underline;
+}
+
+/* ---------- Labels ---------- */
+.control-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--fs-normal);
+  color: var(--c-text-main);
+  white-space: nowrap;
+}
+
+/* ---------- Inputs ---------- */
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+input:not([type]) {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1.5px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-surface-raised);
+  color: var(--c-text-main);
+  font-family: var(--font-body);
+  font-size: var(--fs-normal);
+  line-height: 1.4;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+input[type="text"]:hover:not(:disabled),
+input[type="search"]:hover:not(:disabled),
+input[type="number"]:hover:not(:disabled),
+input[type="email"]:hover:not(:disabled),
+input[type="password"]:hover:not(:disabled),
+input:not([type]):hover:not(:disabled) {
+  border-color: var(--c-border-strong);
+}
+
+input[type="text"]:focus,
+input[type="search"]:focus,
+input[type="number"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input:not([type]):focus {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-accent-bg-soft);
+  box-shadow: 0 0 0 3px var(--c-focus-ring);
+}
+
+input:disabled {
+  background: var(--c-surface-subtle);
+  color: var(--c-text-mute);
+  cursor: not-allowed;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.4;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+input[type="number"]:hover::-webkit-inner-spin-button,
+input[type="number"]:hover::-webkit-outer-spin-button,
+input[type="number"]:focus::-webkit-inner-spin-button,
+input[type="number"]:focus::-webkit-outer-spin-button {
+  opacity: 0.9;
+}
+
+/* ---------- Select ---------- */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding: var(--sp-2) 32px var(--sp-2) var(--sp-3);
+  border: 1.5px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-surface-raised);
+  color: var(--c-text-main);
+  font-family: var(--font-body);
+  font-size: var(--fs-normal);
+  line-height: 1.4;
+  outline: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3e%3cpath fill='none' stroke='%236b6f78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M1 1.5l5 5 5-5'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 10px;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+select:hover:not(:disabled) {
+  border-color: var(--c-border-strong);
+}
+
+select:focus {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-accent-bg-soft);
+  box-shadow: 0 0 0 3px var(--c-focus-ring);
+}
+
+select:disabled {
+  background-color: var(--c-surface-subtle);
+  color: var(--c-text-mute);
+  cursor: not-allowed;
+}
+
+/* ---------- Checkbox ---------- */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  border: 1.5px solid var(--c-border);
+  border-radius: 4px;
+  background: var(--c-surface-raised);
+  cursor: pointer;
+  vertical-align: middle;
+  flex-shrink: 0;
+  position: relative;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--c-border-strong);
+}
+
+input[type="checkbox"]:focus {
+  outline: none;
+}
+
+input[type="checkbox"]:focus-visible {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-accent-bg-soft);
+  box-shadow: 0 0 0 3px var(--c-focus-ring);
+}
+
+input[type="checkbox"]:checked {
+  background-color: var(--c-accent);
+  border-color: var(--c-accent);
+}
+
+input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 5px;
+  height: 9px;
+  border: solid var(--c-text-on-accent);
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+}
+
+input[type="checkbox"]:disabled {
+  background: var(--c-surface-subtle);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+input[type="checkbox"]:disabled:checked {
+  background: var(--c-text-mute);
+  border-color: var(--c-text-mute);
+}
+
+/* ---------- Sticky Header ---------- */
+.sticky-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: var(--c-surface-page);
+  border-bottom: 2px solid var(--c-accent); /* Strictly matches active tab */
+  transform: translateY(-100%);
+  opacity: 0;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+  pointer-events: none;
+}
+
+/* The "rolled under" fade effect */
+.sticky-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -18px; /* Starts right below the purple line */
+  height: 16px;
+  background: linear-gradient(to bottom, var(--c-surface-page) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.sticky-header.visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sticky-content {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end; /* Aligns to the bottom line */
+  gap: var(--sp-6);
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 4px var(--sp-6) 0; /* Reduced top padding */
+}
+
+.sticky-title {
+  margin: 0 0 var(--sp-1) 0; /* Lowered to visually center with the active tab */
+  font-size: 20px;
+  font-family: var(--font-accent);
+  font-weight: 700;
+  color: var(--c-text-main);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Sticky-specific tab adjustments */
+.sticky-content .tabs-container {
+  border-bottom: none; /* Header provides the shelf */
+  margin-bottom: 0;
+}
+
+.sticky-content button.tab-btn {
+  padding: 8px 24px 4px;
+}
+
+.sticky-content button.tab-btn.active {
+  padding-top: 10px;
+  padding-bottom: 6px;
+}
+
+/* ---------- Responsive & Mobile Layout ---------- */
+@media (max-width: 640px) {
+  .hide-mobile {
+    display: none;
+  }
+
+  /* Tighter page + sticky-header side padding so content fits narrow widths */
+  main {
+    padding-left: calc(var(--sp-4) + var(--sp-1));  /* 20px */
+    padding-right: calc(var(--sp-4) + var(--sp-1)); /* 20px */
+  }
+
+  .sticky-content {
+    gap: var(--sp-4);
+    padding-left: calc(var(--sp-4) + var(--sp-1));  /* 20px */
+    padding-right: calc(var(--sp-4) + var(--sp-1)); /* 20px */
+  }
+
+  /* Page title shrinks to match the active tab's size */
+  h1 {
+    font-size: var(--fs-normal);
+  }
+
+  button.tab-btn {
+    padding: 10px 16px 6px; /* Shortened side padding */
+    font-size: var(--fs-small); /* One size smaller */
+  }
+
+  button.tab-btn.active {
+    font-size: var(--fs-normal);
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+
+  .sticky-title {
+    font-size: var(--fs-normal); /* Matches active tab size */
+    /* margin-bottom inherits var(--sp-1) from the base rule above */
+  }
+
+  .sticky-content button.tab-btn {
+    padding: 8px 16px 4px;
+    font-size: var(--fs-small);
+  }
+
+  .sticky-content button.tab-btn.active {
+    padding-top: 10px;
+    padding-bottom: 6px;
+    font-size: var(--fs-normal);
+  }
+}
+
+
+/* ============================================================
+   FOOTER — layout and positioning
+   ============================================================ */
+
+/* ---------- Footer ---------- */
+
+.site-footer {
+  width: 100%;
+  flex-shrink: 0;
+  margin-top: var(--sp-6);
+  padding: var(--sp-6) var(--sp-6) var(--sp-4);
+  background: var(--c-accent-soft);
+}
+
+/* ---------- Footer content ---------- */
+
+.footer-inner {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-5);
+}
+
+/* ---------- Section heading ---------- */
+
+.footer-heading {
+  margin: 0;
+  text-align: center;
+}
+
+/* ---------- Developer team ---------- */
+
+.team-grid {
+  width: 100%;
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+
+  column-gap: var(--sp-6);
+  row-gap: var(--sp-5);
+}
+
+.team-member {
+  flex: 0 1 190px;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+
+  text-align: center;
+}
+
+/* Personal information */
+
+.team-header {
+  width: 100%;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.team-header p {
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.team-role {
+  font-weight: 700;
+  color: var( --c-text-soft);
+}
+
+/* Contact information */
+
+.team-contacts {
+  width: 100%;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+
+  color: var(--c-text-mute);
+}
+
+.team-contacts p {
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.team-social-label {
+  margin-top: var(--sp-1) !important;
+}
+
+/* ---------- Links ---------- */
+
+.site-footer a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px dotted var(--c-accent);
+  transition: border-bottom-style 0.15s ease;
+}
+
+.site-footer a:hover {
+  color: inherit;
+  border-bottom-style: solid;
+}
+
+/* ---------- Project information ---------- */
+
+.footer-signature {
+  width: 100%;
+  max-width: 850px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+
+  text-align: center;
+}
+
+.footer-signature p {
+  width: 100%;
+  margin: 0;
+}
+
+.footer-git {
+  overflow-wrap: anywhere;
+}
+
+.footer-description {
+  text-align: center;
+}
+
+.footer-institution {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* ---------- Footer diagnostics ---------- */
+
+.footer-debug {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 640px) {
+  .site-footer {
+    padding: var(--sp-5) var(--sp-4) var(--sp-4);
+  }
+
+  .footer-inner {
+    gap: var(--sp-4);
+  }
+
+  .team-grid {
+    column-gap: var(--sp-4);
+    row-gap: var(--sp-4);
+  }
+
+  .team-member {
+    flex-basis: 140px;
+  }
+
+  .footer-signature {
+    gap: var(--sp-3);
+  }
+}

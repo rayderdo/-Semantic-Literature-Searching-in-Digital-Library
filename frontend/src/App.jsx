@@ -15,46 +15,89 @@ import PagedList, { FETCH_LIMIT } from "./components/PagedList";
 import Spinner from "./components/Spinner";
 import { PaperCard, AuthorCard } from "./components/Cards";
 
-// Keep papers whose dense similarity is at least this fraction of the best match's similarity.
 const SIMILARITY_THRESHOLD_RATIO = 0.8;
-
-// Year bounds applied on submit. Anything earlier than MIN_YEAR is almost
-// certainly a typo for an OpenAlex-based corpus; MAX_YEAR is the current year.
 const MIN_YEAR = 1800;
 const MAX_YEAR = new Date().getFullYear();
-
-// Similar-papers parameter bounds.
 const SIMILAR_K_DEFAULT = 5;
 const SIMILAR_K_MIN = 5;
 const SIMILAR_K_MAX = 100;
-// Pagination for the Similar papers section only kicks in above this value,
-// and only if the response actually contains more than one page.
 const SIMILAR_PAGINATE_FROM = 21;
-
-// Author papers fetch defaults (no longer user-editable — sort order still is).
 const AUTHOR_WORKS_K = 20;
 const AUTHOR_WORKS_OFFSET = 0;
-
-// Submit-capable keys (all three live inside the Explore tab now).
 const SUBMIT_TABS = ["papers", "popularWorks", "popularAuthors"];
 
-const subBoxStyle = (active) => ({
-  border: active ? "2px solid #646cff" : "1px solid #ccc",
-  borderRadius: 6,
-  padding: 12,
-  marginBottom: 12,
-  cursor: "pointer",
-});
-const listItemStyle = { borderBottom: "1px solid #eee", padding: "8px 0", cursor: "pointer" };
+const TEAM_MEMBERS = [
+  {
+    role: "Frontend and Audit:",
+    name: "Malinkina Ekaterina",
+    degree: "BSc Computer Science (Design)",
+    university: "Itkutsk State University, Russia",
+    git: "malinkinaka-boop",
+    email: "makinkinae@gmail.com",
+    wechat: "m411nk1n4",
+  },
+  {
+    role: "Backend API:",
+    name: "Muhammad Yasir Imam",
+    degree: "MS Software Engineering",
+    university: null,
+    git: "muhammadyasirimam",
+    email: "imam.muhammadyasir@bit.edu.cn",
+    wechat: "myasirimam",
+  },
+  {
+    role: "Search embedding:",
+    name: "群聊 (Maple)",
+    degree: null,
+    university: null,
+    git: null,
+    email: null,
+    wechat: null,
+  },
+  {
+    role: "Database & ingestion:",
+    name: "Juliette Rey",
+    degree: null,
+    university: null,
+    git: null,
+    email: null,
+    wechat: null,
+  },
+  {
+    role: "Analytics & Documentation:",
+    name: "Alina Blinova",
+    degree: "BS Multimedia Journalism",
+    university: "Innopolis University",
+    git: "rayderdo",
+    email: "alinka.blinova-1720@mail.ru",
+    wechat: "wxid_pabf1e0jhi1m12",
+  },
+];
+
 const hintStyle = {
-  fontSize: 12,
-  color: "#666",
-  margin: "4px 0 0",
+  margin: 0,
   textAlign: "center",
   maxWidth: 520,
 };
 
-// ---------- Header formatting helpers ----------
+const subBoxStyle = (active) => ({
+  width: "100%",
+  background: "var(--c-surface-raised)",
+  border: `1px solid ${active ? "var(--c-accent)" : "var(--c-border)"}`,
+  boxShadow: active ? "inset 0 0 0 1px var(--c-accent)" : "none",
+  borderRadius: 8,
+  padding: "var(--sp-4)",
+  marginBottom: "var(--sp-4)",
+  cursor: "pointer",
+  transition: "box-shadow 0.15s ease, border-color 0.15s ease",
+});
+
+const listItemStyle = {
+  borderBottom: "1px solid var(--c-border-hairline)",
+  padding: "var(--sp-3) 0",
+  cursor: "pointer",
+};
+
 function formatYearRange(from, to) {
   if (from && to && from === to) return String(from);
   if (from && to) return `${from}-${to}`;
@@ -86,7 +129,6 @@ function formatPopularAuthorsHeader(snapshot) {
   return yr ? `Popular authors (${yr})` : "Popular authors";
 }
 
-// ---------- Year clamping ----------
 function normalizeYearInput(raw) {
   if (raw === "" || raw === null || raw === undefined) return "";
   const n = Number(raw);
@@ -100,8 +142,6 @@ function clampSimilarK(raw) {
   return Math.min(SIMILAR_K_MAX, Math.max(SIMILAR_K_MIN, Math.floor(n)));
 }
 
-// ---------- Initial state from URL ----------
-// Read once at mount. Subsequent in-app navigation does not update the URL.
 function readInitialFromUrl() {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -110,7 +150,7 @@ function readInitialFromUrl() {
     if (id && view === "paper") {
       return {
         mode: "searchSpecific",
-        specificSubMode: "papers",
+        specificSubMode: null,
         workSelected: { id },
         authorSelected: null,
       };
@@ -118,13 +158,13 @@ function readInitialFromUrl() {
     if (id && view === "author") {
       return {
         mode: "searchSpecific",
-        specificSubMode: "authors",
+        specificSubMode: null,
         workSelected: null,
         authorSelected: { id },
       };
     }
   } catch {
-    // ignore — fall through to defaults
+    // ignore
   }
   return {
     mode: "explore",
@@ -134,13 +174,40 @@ function readInitialFromUrl() {
   };
 }
 
+function MinimizedHeader({ title, hint }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: "var(--sp-2)" }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--sp-1)", minWidth: 0 }}>
+        <h4 style={{ margin: 0 }}>{title}</h4>
+        {hint && (
+          <span className="text-small" style={{ color: "var(--c-text-soft)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
+            {hint}
+          </span>
+        )}
+      </div>
+      <svg 
+        width="24" 
+        height="24" 
+        viewBox="0 0 24 24" 
+        fill="none" 
+        stroke="var(--c-text-mute)" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round" 
+        style={{ flexShrink: 0 }}
+      >
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+    </div>
+  );
+}
+
 function SlowMessage({ reranked }) {
   return (
     <p
+      className="text-small"
       style={{
-        color: "#888",
-        fontSize: 12,
-        margin: "8px auto 0",
+        margin: "var(--sp-2) auto 0",
         maxWidth: 520,
         lineHeight: 1.4,
         textAlign: "center",
@@ -155,14 +222,14 @@ function SlowMessage({ reranked }) {
 
 function LoadingIndicator({ label, showSlowMessage, slowReranked = false }) {
   return (
-    <div style={{ textAlign: "center", margin: "16px 0 24px" }}>
+    <div style={{ textAlign: "center", margin: "var(--sp-5) 0 var(--sp-6)" }}>
       <span
+        className="text-normal"
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: 8,
-          color: "#555",
-          fontSize: 14,
+          gap: "var(--sp-1)",
+          color: "var(--c-text-mute)",
         }}
       >
         <Spinner size={16} />
@@ -176,16 +243,14 @@ function LoadingIndicator({ label, showSlowMessage, slowReranked = false }) {
 export default function App() {
   const initial = useMemo(() => readInitialFromUrl(), []);
 
-  const [mode, setMode] = useState(initial.mode); // "explore" | "searchSpecific"
-  const [exploreSubMode, setExploreSubMode] = useState("search"); // "search" | "popularWorks" | "popularAuthors"
-  const [specificSubMode, setSpecificSubMode] = useState(initial.specificSubMode); // "papers" | "authors"
+  const [mode, setMode] = useState(initial.mode);
+  const [exploreSubMode, setExploreSubMode] = useState("search");
+  const [specificSubMode, setSpecificSubMode] = useState(initial.specificSubMode);
 
-  // Realtime loading flags (Find a paper suggestions, Authors live search).
   const [workLoading, setWorkLoading] = useState(false);
   const [authorLoading, setAuthorLoading] = useState(false);
   const [realtimeSlow, setRealtimeSlow] = useState(false);
 
-  // Submit loading — one flag per submit-capable subsection.
   const [submitLoading, setSubmitLoading] = useState({
     papers: false,
     popularWorks: false,
@@ -196,7 +261,6 @@ export default function App() {
     popularWorks: false,
     popularAuthors: false,
   });
-  // One AbortController + one params snapshot per submit tab.
   const submitControllers = useRef({
     papers: null,
     popularWorks: null,
@@ -208,7 +272,6 @@ export default function App() {
     popularAuthors: null,
   });
 
-  // Semantic search (Explore → first subsection)
   const [query, setQuery] = useState("neural networks");
   const [yearFrom, setYearFrom] = useState("");
   const [yearTo, setYearTo] = useState(String(MAX_YEAR));
@@ -218,7 +281,6 @@ export default function App() {
   const [searchError, setSearchError] = useState(null);
   const [lastPaperSearch, setLastPaperSearch] = useState(null);
 
-  // Paper-by-title search (Search specific → Papers)
   const [workQuery, setWorkQuery] = useState("");
   const [workSelected, setWorkSelected] = useState(initial.workSelected);
   const [similarK, setSimilarK] = useState(SIMILAR_K_DEFAULT);
@@ -227,14 +289,12 @@ export default function App() {
   const [similarData, setSimilarData] = useState(null);
   const [workError, setWorkError] = useState(null);
 
-  // Popular — papers
   const [popularYearFrom, setPopularYearFrom] = useState("");
   const [popularYearTo, setPopularYearTo] = useState(String(MAX_YEAR));
   const [popularData, setPopularData] = useState(null);
   const [popularError, setPopularError] = useState(null);
   const [lastPopularWorksSearch, setLastPopularWorksSearch] = useState(null);
 
-  // Popular — authors
   const [popularAuthorsYearFrom, setPopularAuthorsYearFrom] = useState("");
   const [popularAuthorsYearTo, setPopularAuthorsYearTo] = useState(String(MAX_YEAR));
   const [popularAuthorsMinCitations, setPopularAuthorsMinCitations] = useState("");
@@ -242,7 +302,6 @@ export default function App() {
   const [popularAuthorsError, setPopularAuthorsError] = useState(null);
   const [lastPopularAuthorsSearch, setLastPopularAuthorsSearch] = useState(null);
 
-  // Author-by-name search (Search specific → Authors)
   const [authorQuery, setAuthorQuery] = useState("");
   const [authorSelected, setAuthorSelected] = useState(initial.authorSelected);
   const [authorOrder, setAuthorOrder] = useState("recent");
@@ -251,10 +310,23 @@ export default function App() {
   const [authorWorksData, setAuthorWorksData] = useState(null);
   const [authorError, setAuthorError] = useState(null);
 
-  // Footer
   const [readyData, setReadyData] = useState(null);
 
-  // ---------- Realtime slow message ----------
+  // --- Sticky Header & Scroll Logic ---
+  const [isSticky, setIsSticky] = useState(false);
+  const sentinelRef = useRef(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsSticky(!entry.isIntersecting),
+      { rootMargin: "-2px 0px 0px 0px" }
+    );
+    if (sentinelRef.current) observer.observe(sentinelRef.current);
+    return () => {
+      if (sentinelRef.current) observer.unobserve(sentinelRef.current);
+    };
+  }, []);
+
   const isAnyRealtimeLoading = workLoading || authorLoading;
 
   useEffect(() => {
@@ -266,7 +338,6 @@ export default function App() {
     return () => clearTimeout(t);
   }, [isAnyRealtimeLoading]);
 
-  // ---------- Per-submit-tab slow message ----------
   useEffect(() => {
     if (!submitLoading.papers) {
       setSubmitSlow((s) => (s.papers ? { ...s, papers: false } : s));
@@ -300,7 +371,6 @@ export default function App() {
     return () => clearTimeout(t);
   }, [submitLoading.popularAuthors]);
 
-  // ---------- Abort all pending submits on unmount ----------
   useEffect(() => {
     return () => {
       for (const tab of SUBMIT_TABS) {
@@ -311,7 +381,6 @@ export default function App() {
     };
   }, []);
 
-  // ---------- Derived: filtered search results ----------
   const allSearchResults = searchResults?.results ?? [];
 
   const relevantSearchResults = useMemo(() => {
@@ -330,7 +399,6 @@ export default function App() {
       ? "No results found. Try editing your query."
       : "No highly relevant matches — try unchecking 'Best matches only'.";
 
-  // ---------- Derived: filtered popular authors ----------
   const filteredPopularAuthors = useMemo(() => {
     if (!popularAuthorsData) return [];
     const min = Number(popularAuthorsMinCitations) || 0;
@@ -344,7 +412,6 @@ export default function App() {
 
   const popularPapersEmptyMessage = "No results found. Try editing your query.";
 
-  // ---------- Derived: similar papers list ----------
   const similarItems = useMemo(() => {
     if (!similarData) return null;
     if (Array.isArray(similarData)) return similarData;
@@ -357,9 +424,11 @@ export default function App() {
     similarItems !== null &&
     similarItems.length > 20;
 
-  // ---------- Realtime: paper-by-title (Search specific → Papers) ----------
   useEffect(() => {
-    if (mode !== "searchSpecific" || specificSubMode !== "papers") {
+    const enabled =
+      mode === "searchSpecific" &&
+      (specificSubMode === "papers" || (specificSubMode === null && !!workSelected));
+    if (!enabled) {
       setWorkLoading(false);
       return;
     }
@@ -401,9 +470,11 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [workQuery, workSelected, specificSubMode, mode, similarK]);
 
-  // ---------- Realtime: author-by-name (Search specific → Authors) ----------
   useEffect(() => {
-    if (mode !== "searchSpecific" || specificSubMode !== "authors") {
+    const enabled =
+      mode === "searchSpecific" &&
+      (specificSubMode === "authors" || (specificSubMode === null && !!authorSelected));
+    if (!enabled) {
       setAuthorLoading(false);
       return;
     }
@@ -444,7 +515,6 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [authorQuery, authorSelected, specificSubMode, mode, authorOrder]);
 
-  // ---------- Submit infrastructure ----------
   function abortAllPending() {
     for (const tab of SUBMIT_TABS) {
       const ctrl = submitControllers.current[tab];
@@ -479,7 +549,6 @@ export default function App() {
     }
   }
 
-  // ---------- Submit handlers ----------
   async function handleSearchMode() {
     setSearchError(null); setSearchResults(null);
     const nFrom = normalizeYearInput(yearFrom);
@@ -569,7 +638,6 @@ export default function App() {
     catch (err) { setReadyData({ error: err.message }); }
   }
 
-  // ---------- Current submit tab + button state ----------
   const currentSubmitTab =
     mode === "explore" && exploreSubMode === "search" ? "papers"
     : mode === "explore" && exploreSubMode === "popularWorks" ? "popularWorks"
@@ -609,353 +677,527 @@ export default function App() {
     : mode === "explore" && exploreSubMode === "popularAuthors" ? "Loading popular authors…"
     : "Loading…";
 
-  const tabStyle = (active) => ({
-    padding: "8px 16px", marginRight: 8, border: "1px solid #ccc",
-    background: active ? "#646cff" : "#fff", color: active ? "#fff" : "#222",
-    cursor: "pointer", borderRadius: 4,
-  });
+  let exploreHint = null;
+  if (lastPaperSearch) {
+    const yr = formatYearRange(lastPaperSearch.yearFrom, lastPaperSearch.yearTo);
+    exploreHint = (
+      <>
+        Query: <span className="hint-strong">"{lastPaperSearch.query}"</span> {yr ? `(${yr})` : ""}
+      </>
+    );
+  }
+
+  const showPapersPanel =
+    mode === "searchSpecific" &&
+    (specificSubMode === "papers" ||
+      (specificSubMode === null &&
+        (workSelected || workData || workResults || similarData || workError)));
+
+  const showAuthorsPanel =
+    mode === "searchSpecific" &&
+    (specificSubMode === "authors" ||
+      (specificSubMode === null &&
+        (authorSelected || authorData || authorWorksData || authorResults || authorError)));
+
+  const renderTabs = () => (
+    <div className="tabs-container">
+      <button
+        className={`tab-btn${mode === "explore" ? " active" : ""}`}
+        onClick={() => {
+          setMode("explore");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      >
+        Explore
+      </button>
+      <button
+        className={`tab-btn${mode === "searchSpecific" ? " active" : ""}`}
+        onClick={() => {
+          setMode("searchSpecific");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      >
+        Search <span className="hide-mobile">specific</span>
+      </button>
+    </div>
+  );
 
   return (
-    <main>
-      <h1>Academic Papers: Semantic Search</h1>
-
-      <div style={{ marginBottom: 16 }}>
-        <button style={tabStyle(mode === "explore")} onClick={() => setMode("explore")}>Explore</button>
-        <button style={tabStyle(mode === "searchSpecific")} onClick={() => setMode("searchSpecific")}>Search specific</button>
-      </div>
-
-      <section>
-        {mode === "explore" && (
-          <>
-            {/* Explore → Semantic paper search */}
-            <div
-              onClick={() => setExploreSubMode("search")}
-              onFocus={() => setExploreSubMode("search")}
-              style={subBoxStyle(exploreSubMode === "search")}
-            >
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "center" }}>
-                <p style={hintStyle}>
-                  Find papers similar to your query based on cosine similarity of their embedding vectors.
-                </p>
-                <label>Query:{" "}<input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search for papers by topic or natural language…" style={{ width: 400 }} /></label>
-                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
-                  <label>Year from:{" "}<input type="number" value={yearFrom} onChange={(e) => setYearFrom(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
-                  <label>Year to:{" "}<input type="number" value={yearTo} onChange={(e) => setYearTo(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
-                  <label><input type="checkbox" checked={rerank} onChange={(e) => setRerank(e.target.checked)} /> Use AI reranker</label>
-                  <label style={{ display: "inline-flex", alignItems: "center" }}>
-                    <input type="checkbox" checked={showOnlyRelevant} onChange={(e) => setShowOnlyRelevant(e.target.checked)} />
-                    {" "}Best matches only
-                  </label>
-                </div>
-                {rerank && (
-                  <p style={hintStyle}>
-                    <b>AI reranker:</b> re-scores the top 100 candidates with a cross-encoder model for more precise ordering — better results, but much slower (a reranked search can take <b>2–3 minutes</b>). Worth enabling when precision matters more than speed.
-                  </p>
-                )}
-                {showOnlyRelevant && (
-                  <p style={hintStyle}>
-                    <b>Best matches only:</b> keeps papers whose similarity to your query is at least <b>80%</b> of the best match's similarity — the rest tend to be loosely related or off-topic. Turn off to see all fetched results (up to 100, including less relevant ones).
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Explore → Popular papers */}
-            <div
-              onClick={() => setExploreSubMode("popularWorks")}
-              onFocus={() => setExploreSubMode("popularWorks")}
-              style={subBoxStyle(exploreSubMode === "popularWorks")}
-            >
-              <p style={{ margin: "0 0 8px", textAlign: "center" }}><b>Popular papers</b></p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "center" }}>
-                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
-                  <label>Year from:{" "}<input type="number" value={popularYearFrom} onChange={(e) => setPopularYearFrom(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
-                  <label>Year to:{" "}<input type="number" value={popularYearTo} onChange={(e) => setPopularYearTo(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
-                </div>
-                <p style={hintStyle}>Leave years blank to see the most-cited papers overall.</p>
-              </div>
-            </div>
-
-            {/* Explore → Popular authors */}
-            <div
-              onClick={() => setExploreSubMode("popularAuthors")}
-              onFocus={() => setExploreSubMode("popularAuthors")}
-              style={subBoxStyle(exploreSubMode === "popularAuthors")}
-            >
-              <p style={{ margin: "0 0 8px", textAlign: "center" }}><b>Popular authors</b></p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "center" }}>
-                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
-                  <label>Year from:{" "}<input type="number" value={popularAuthorsYearFrom} onChange={(e) => setPopularAuthorsYearFrom(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
-                  <label>Year to:{" "}<input type="number" value={popularAuthorsYearTo} onChange={(e) => setPopularAuthorsYearTo(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
-                  <label>Min citations:{" "}<input type="number" value={popularAuthorsMinCitations} onChange={(e) => setPopularAuthorsMinCitations(e.target.value)} min="0" placeholder="optional" /></label>
-                </div>
-                <p style={hintStyle}>
-                  Year filter narrows both which authors appear AND their metrics (papers, citations, h-index computed from papers in range only). Leave blank for all-time. Min-citations filters the fetched list live (top 100 authors only).
-                </p>
-              </div>
-            </div>
-          </>
-        )}
-
-        {mode === "searchSpecific" && (
-          <>
-            {/* Search specific → Papers */}
-            <div
-              onClick={() => setSpecificSubMode("papers")}
-              onFocus={() => setSpecificSubMode("papers")}
-              style={subBoxStyle(specificSubMode === "papers")}
-            >
-              <p style={{ margin: "0 0 8px", textAlign: "center" }}><b>Papers</b></p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "center" }}>
-                <label>
-                  Paper title:{" "}
-                  <input
-                    value={workQuery}
-                    onChange={(e) => { setWorkQuery(e.target.value); setWorkSelected(null); }}
-                    placeholder="e.g. activation functions in neural networks"
-                    style={{ width: 400 }}
-                  />
-                </label>
-                <label>
-                  Similar results:{" "}
-                  <input
-                    type="number"
-                    value={similarK}
-                    onChange={(e) => setSimilarK(e.target.value)}
-                    onBlur={() => setSimilarK(String(clampSimilarK(similarK)))}
-                    min={SIMILAR_K_MIN}
-                    max={SIMILAR_K_MAX}
-                  />
-                </label>
-                <p style={hintStyle}>Typing a title shows suggestions below. Selecting one fetches details and similar papers.</p>
-                {workSelected && (workData?.title || workSelected.title) && (
-                  <p style={hintStyle}>
-                    Showing details for: <b>{workData?.title || workSelected.title}</b>. Edit the search box to pick a different paper.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Search specific → Authors */}
-            <div
-              onClick={() => setSpecificSubMode("authors")}
-              onFocus={() => setSpecificSubMode("authors")}
-              style={subBoxStyle(specificSubMode === "authors")}
-            >
-              <p style={{ margin: "0 0 8px", textAlign: "center" }}><b>Authors</b></p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "center" }}>
-                <label>
-                  Author name:{" "}
-                  <input
-                    value={authorQuery}
-                    onChange={(e) => { setAuthorQuery(e.target.value); setAuthorSelected(null); }}
-                    placeholder="e.g. Mienye"
-                    style={{ width: 300 }}
-                  />
-                </label>
-                <label>Sorting order:{" "}
-                  <select value={authorOrder} onChange={(e) => setAuthorOrder(e.target.value)}>
-                    <option value="recent">recency</option>
-                    <option value="cited">citations</option>
-                  </select>
-                </label>
-                <p style={hintStyle}>Typing a name shows suggestions below. Selecting one fetches details and papers.</p>
-                {authorSelected && (authorData?.name || authorSelected.name) && (
-                  <p style={hintStyle}>
-                    Showing details for: <b>{authorData?.name || authorSelected.name}</b>. Edit the search box to pick a different author.
-                  </p>
-                )}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Submit button — Explore only (Search specific is realtime) */}
-        {mode === "explore" && (
-          <div style={{ marginTop: 16, textAlign: "center" }}>
-            <button onClick={handleSubmit} disabled={isSubmitButtonDisabled}>
-              Search
-            </button>
-            {currentSubmitTab && submitLoading[currentSubmitTab] && (
-              <div style={{ marginTop: 12 }}>
-                <LoadingIndicator
-                  label={submitLabel}
-                  showSlowMessage={submitSlow[currentSubmitTab]}
-                  slowReranked={!!submitParams.current[currentSubmitTab]?.rerank}
-                />
-              </div>
-            )}
+    <>
+      <main>
+        {/* Sticky Header */}
+        <div className={`sticky-header ${isSticky ? "visible" : ""}`}>
+          <div className="sticky-content">
+            {renderTabs()}
+            <h1 className="sticky-title">Academic Papers: Semantic Search</h1>
           </div>
-        )}
-      </section>
+        </div>
 
-      <section style={{ marginTop: 24 }}>
-        {/* Realtime loading — only in the corresponding Search-specific sub-mode */}
-        {mode === "searchSpecific" && specificSubMode === "papers" && workLoading && (
-          <LoadingIndicator label="Searching papers…" showSlowMessage={realtimeSlow} slowReranked={false} />
-        )}
-        {mode === "searchSpecific" && specificSubMode === "authors" && authorLoading && (
-          <LoadingIndicator label="Searching authors…" showSlowMessage={realtimeSlow} slowReranked={false} />
-        )}
+        {/* Normal Header Flow */}
+        <div>
+          <h1>Academic Papers: Semantic Search</h1>
+          {renderTabs()}
+        </div>
 
-        {/* Explore → Semantic search results */}
-        {mode === "explore" && exploreSubMode === "search" && (
-          <>
-            {searchError && <p style={{ color: "crimson" }}>Error: {searchError}</p>}
-            {searchResults && lastPaperSearch && (
-              <>
-                <h3>{formatPaperSearchHeader(lastPaperSearch, showOnlyRelevant)}</h3>
-                <PagedList
-                  items={displayedSearchResults}
-                  renderItem={(r) => <PaperCard key={r.work_id} paper={r} variant="regular" />}
-                  emptyMessage={searchEmptyMessage}
-                />
-              </>
-            )}
-          </>
-        )}
+        {/* Sentinel for IntersectionObserver */}
+        <div ref={sentinelRef} style={{ height: 0 }}></div>
 
-        {/* Explore → Popular papers results */}
-        {mode === "explore" && exploreSubMode === "popularWorks" && (
-          <>
-            {popularError && <p style={{ color: "crimson" }}>Error: {popularError}</p>}
-            {popularData && lastPopularWorksSearch && (
-              <>
-                <h3>{formatPopularWorksHeader(lastPopularWorksSearch)}</h3>
-                <PagedList
-                  items={popularData}
-                  renderItem={(r) => <PaperCard key={r.work_id} paper={r} variant="regular" />}
-                  emptyMessage={popularPapersEmptyMessage}
-                />
-              </>
-            )}
-          </>
-        )}
-
-        {/* Explore → Popular authors results */}
-        {mode === "explore" && exploreSubMode === "popularAuthors" && (
-          <>
-            {popularAuthorsError && <p style={{ color: "crimson" }}>Error: {popularAuthorsError}</p>}
-            {popularAuthorsData && lastPopularAuthorsSearch && (
-              <>
-                <h3>{formatPopularAuthorsHeader(lastPopularAuthorsSearch)}</h3>
-                <PagedList
-                  items={filteredPopularAuthors}
-                  renderItem={(a) => <AuthorCard key={a.author_id} author={a} />}
-                  emptyMessage={popularAuthorsEmptyMessage}
-                />
-              </>
-            )}
-          </>
-        )}
-
-        {/* Search specific → Papers results */}
-        {mode === "searchSpecific" && specificSubMode === "papers" && (
-          <>
-            {workError && <p style={{ color: "crimson" }}>Error: {workError}</p>}
-
-            {workResults && (
-              <div style={{ marginBottom: 24, padding: 12, background: "#fafafa", border: "1px solid #ccc", borderRadius: 4 }}>
-                <h4 style={{ margin: "0 0 8px" }}>Select a paper to view details:</h4>
-                <PagedList
-                  items={workResults}
-                  renderItem={(w) => (
-                    <div
-                      key={w.work_id}
-                      style={listItemStyle}
-                      onClick={() => { setWorkSelected({ id: w.work_id, title: w.title }); setWorkResults(null); }}
-                    >
-                      <strong>{w.title}</strong> ({w.publication_year || "?"}) — {w.cited_by_count || 0} citations
+        <section>
+          {mode === "explore" && (
+            <>
+              <div
+                onClick={() => setExploreSubMode("search")}
+                onFocus={() => setExploreSubMode("search")}
+                style={subBoxStyle(exploreSubMode === "search")}
+              >
+                {exploreSubMode === "search" ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", alignItems: "center" }}>
+                    <h4 className="text-midheader" style={{ textAlign: "center", margin: 0 }}>
+                      Similarity searching
+                    </h4>
+                    <p className="text-normal" style={{ margin: 0, textAlign: "center", maxWidth: 520 }}>
+                      Find papers related to your query based on cosine similarity of their embedding vectors.
+                    </p>
+                    <label className="control-label" style={{ width: "100%", maxWidth: 400 }}>
+                      Query:{" "}
+                      <input
+                        type="search"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Search for papers by topic or natural language…"
+                        style={{ flex: 1, minWidth: 0 }}
+                      />
+                    </label>
+                    <div style={{ display: "flex", gap: "var(--sp-4)", flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
+                      <label className="control-label">Year from:{" "}<input type="number" value={yearFrom} onChange={(e) => setYearFrom(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
+                      <label className="control-label">Year to:{" "}<input type="number" value={yearTo} onChange={(e) => setYearTo(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
+                      <label className="control-label"><input type="checkbox" checked={rerank} onChange={(e) => setRerank(e.target.checked)} /> Use AI reranker</label>
+                      <label className="control-label">
+                        <input type="checkbox" checked={showOnlyRelevant} onChange={(e) => setShowOnlyRelevant(e.target.checked)} />
+                        Best matches only
+                      </label>
                     </div>
-                  )}
-                  emptyMessage="No papers found for that title."
-                />
-              </div>
-            )}
-
-            {workData && (
-              <>
-                <h3>Paper details</h3>
-                <PaperCard paper={workData} variant="full" />
-              </>
-            )}
-
-            {similarData && (
-              <>
-                <h3>Similar papers</h3>
-                {shouldPaginateSimilar ? (
-                  <PagedList
-                    items={similarItems}
-                    renderItem={(s) => <PaperCard key={s?.work_id} paper={s} variant="regular" />}
+                    {rerank && (
+                      <p className="text-small" style={hintStyle}>
+                        <b>AI reranker:</b> re-scores the top 100 candidates with a cross-encoder model for more precise ordering — better results, but much slower (a reranked search can take <b>2–3 minutes</b>). Worth enabling when precision matters more than speed.
+                      </p>
+                    )}
+                    {showOnlyRelevant && (
+                      <p className="text-small" style={hintStyle}>
+                        <b>Best matches only:</b> keeps papers whose similarity to your query is at least <b>80%</b> of the best match's similarity — the rest tend to be loosely related or off-topic. Turn off to see all fetched results (up to 100, including less relevant ones).
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <MinimizedHeader
+                    title="Similarity searching"
+                    hint={exploreHint}
                   />
-                ) : similarItems !== null ? (
-                  similarItems.map((s) => (
-                    <PaperCard key={s?.work_id} paper={s} variant="regular" />
-                  ))
-                ) : (
-                  <pre style={{ background: "#f4f4f4", padding: 12, whiteSpace: "pre-wrap" }}>{JSON.stringify(similarData, null, 2)}</pre>
                 )}
-              </>
-            )}
-          </>
-        )}
-
-        {/* Search specific → Authors results */}
-        {mode === "searchSpecific" && specificSubMode === "authors" && (
-          <>
-            {authorError && <p style={{ color: "crimson" }}>Error: {authorError}</p>}
-
-            {authorResults && (
-              <div style={{ marginBottom: 24, padding: 12, background: "#fafafa", border: "1px solid #ccc", borderRadius: 4 }}>
-                <h4 style={{ margin: "0 0 8px" }}>Select an author to view papers:</h4>
-                <PagedList
-                  items={authorResults}
-                  renderItem={(a) => (
-                    <div
-                      key={a.author_id}
-                      style={listItemStyle}
-                      onClick={() => { setAuthorSelected({ id: a.author_id, name: a.name }); setAuthorResults(null); }}
-                    >
-                      <strong>{a.name}</strong> — {a.works_count ?? 0} papers · {a.cited_by_count ?? 0} citations · h-index {a.h_index ?? 0}
-                    </div>
-                  )}
-                  emptyMessage="No authors found for that name."
-                />
               </div>
-            )}
 
-            {authorData && (
-              <>
-                <h3>Author details</h3>
-                <AuthorCard author={authorData} clickable={false} />
-              </>
-            )}
-
-            {authorWorksData && (
-              <>
-                <h3>Author papers</h3>
-                {Array.isArray(authorWorksData.results) && authorWorksData.results.length > 0 ? (
-                  authorWorksData.results.map((w) => (
-                    <PaperCard
-                      key={w.work_id}
-                      paper={w}
-                      variant="coauthor"
-                      searchedAuthorId={authorData?.author_id || authorSelected?.id}
-                    />
-                  ))
+              <div
+                onClick={() => setExploreSubMode("popularWorks")}
+                onFocus={() => setExploreSubMode("popularWorks")}
+                style={subBoxStyle(exploreSubMode === "popularWorks")}
+              >
+                {exploreSubMode === "popularWorks" ? (
+                  <>
+                    <h4 style={{ textAlign: "center", margin: "0 0 var(--sp-3)" }}>Popular papers</h4>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", alignItems: "center" }}>
+                      <div style={{ display: "flex", gap: "var(--sp-4)", flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
+                        <label className="control-label">Year from:{" "}<input type="number" value={popularYearFrom} onChange={(e) => setPopularYearFrom(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
+                        <label className="control-label">Year to:{" "}<input type="number" value={popularYearTo} onChange={(e) => setPopularYearTo(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
+                      </div>
+                      <p className="text-small" style={hintStyle}>Leave years blank to see the most-cited papers overall.</p>
+                    </div>
+                  </>
                 ) : (
-                  <p style={hintStyle}>No papers found for this author.</p>
+                  <MinimizedHeader title="Popular papers" />
                 )}
-              </>
-            )}
-          </>
-        )}
-      </section>
+              </div>
 
-      <footer style={{ marginTop: 48, fontSize: 12, color: "#888" }}>
-        <button onClick={handleGetReady} style={{ fontSize: 12 }}>Check /api/ready</button>
-        {readyData !== null && <span style={{ marginLeft: 8 }}>{JSON.stringify(readyData)}</span>}
+              <div
+                onClick={() => setExploreSubMode("popularAuthors")}
+                onFocus={() => setExploreSubMode("popularAuthors")}
+                style={subBoxStyle(exploreSubMode === "popularAuthors")}
+              >
+                {exploreSubMode === "popularAuthors" ? (
+                  <>
+                    <h4 style={{ textAlign: "center", margin: "0 0 var(--sp-3)" }}>Popular authors</h4>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", alignItems: "center" }}>
+                      <div style={{ display: "flex", gap: "var(--sp-4)", flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
+                        <label className="control-label">Year from:{" "}<input type="number" value={popularAuthorsYearFrom} onChange={(e) => setPopularAuthorsYearFrom(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
+                        <label className="control-label">Year to:{" "}<input type="number" value={popularAuthorsYearTo} onChange={(e) => setPopularAuthorsYearTo(e.target.value)} min={MIN_YEAR} max={MAX_YEAR} /></label>
+                        <label className="control-label">Min citations:{" "}<input type="number" value={popularAuthorsMinCitations} onChange={(e) => setPopularAuthorsMinCitations(e.target.value)} min="0" placeholder="optional" /></label>
+                      </div>
+                      <p className="text-small" style={hintStyle}>
+                        Year filter narrows both which authors appear AND their metrics (papers, citations, h-index computed from papers in range only). Leave blank for all-time. Min-citations filters the fetched list live (top 100 authors only).
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <MinimizedHeader title="Popular authors" />
+                )}
+              </div>
+            </>
+          )}
+
+          {mode === "searchSpecific" && (
+            <>
+              <div
+                onClick={() => setSpecificSubMode("papers")}
+                onFocus={() => setSpecificSubMode("papers")}
+                style={subBoxStyle(specificSubMode === "papers")}
+              >
+                {specificSubMode === "papers" ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", alignItems: "center" }}>
+                    <label className="control-label" style={{ width: "100%", maxWidth: 400 }}>
+                      Paper title:{" "}
+                      <input
+                        value={workQuery}
+                        onChange={(e) => {
+                          setWorkQuery(e.target.value);
+                          setWorkSelected(null);
+                        }}
+                        placeholder="e.g. activation functions in neural networks"
+                        style={{ flex: 1, minWidth: 0 }}
+                      />
+                    </label>
+                    <label className="control-label">
+                      Similar results:{" "}
+                      <input
+                        type="number"
+                        value={similarK}
+                        onChange={(e) => setSimilarK(e.target.value)}
+                        onBlur={() => setSimilarK(String(clampSimilarK(similarK)))}
+                        min={SIMILAR_K_MIN}
+                        max={SIMILAR_K_MAX}
+                      />
+                    </label>
+                    {workSelected && (workData?.title || workSelected.title) && (
+                      <p className="text-small" style={hintStyle}>
+                        Showing details for: <b>{workData?.title || workSelected.title}</b>. Edit the search box to pick a different paper.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <MinimizedHeader
+                    title="Papers"
+                    hint={workSelected ? (
+                      <>Showing details for: <span className="hint-strong">{workData?.title || workSelected.title}</span></>
+                    ) : null}
+                  />
+                )}
+              </div>
+
+              <div
+                onClick={() => setSpecificSubMode("authors")}
+                onFocus={() => setSpecificSubMode("authors")}
+                style={subBoxStyle(specificSubMode === "authors")}
+              >
+                {specificSubMode === "authors" ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", alignItems: "center" }}>
+                    <label className="control-label" style={{ width: "100%", maxWidth: 300 }}>
+                      Author's name:{" "}
+                      <input
+                        value={authorQuery}
+                        onChange={(e) => {
+                          setAuthorQuery(e.target.value);
+                          setAuthorSelected(null);
+                        }}
+                        placeholder="e.g. Mienye"
+                        style={{ flex: 1, minWidth: 0 }}
+                      />
+                    </label>
+                    <label className="control-label">Sorting order:{" "}
+                      <select value={authorOrder} onChange={(e) => setAuthorOrder(e.target.value)}>
+                        <option value="recent">recency</option>
+                        <option value="cited">citations</option>
+                      </select>
+                    </label>
+                    {authorSelected && (authorData?.name || authorSelected.name) && (
+                      <p className="text-small" style={hintStyle}>
+                        Showing details for: <b>{authorData?.name || authorSelected.name}</b>. Edit the search box to pick a different author.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <MinimizedHeader
+                    title="Authors"
+                    hint={authorSelected ? (
+                      <>Showing details for: <span className="hint-strong">{authorData?.name || authorSelected.name}</span></>
+                    ) : null}
+                  />
+                )}
+              </div>
+            </>
+          )}
+
+          {mode === "explore" && (
+            <div style={{ marginTop: "var(--sp-5)", textAlign: "center" }}>
+              <button className="btn-primary" onClick={handleSubmit} disabled={isSubmitButtonDisabled}>
+                Search
+              </button>
+              {currentSubmitTab && submitLoading[currentSubmitTab] && (
+                <div style={{ marginTop: "var(--sp-4)" }}>
+                  <LoadingIndicator
+                    label={submitLabel}
+                    showSlowMessage={submitSlow[currentSubmitTab]}
+                    slowReranked={!!submitParams.current[currentSubmitTab]?.rerank}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section style={{ marginTop: "var(--sp-6)" }}>
+          {mode === "searchSpecific" &&
+            (specificSubMode === "papers" || specificSubMode === null) &&
+            workLoading && (
+              <LoadingIndicator label="Searching papers…" showSlowMessage={realtimeSlow} slowReranked={false} />
+            )}
+          {mode === "searchSpecific" &&
+            (specificSubMode === "authors" || specificSubMode === null) &&
+            authorLoading && (
+              <LoadingIndicator label="Searching authors…" showSlowMessage={realtimeSlow} slowReranked={false} />
+            )}
+
+          {mode === "explore" && exploreSubMode === "search" && (
+            <>
+              {searchError && <p className="text-error">Error: {searchError}</p>}
+              {searchResults && lastPaperSearch && (
+                <>
+                  <h3 className="text-center">{formatPaperSearchHeader(lastPaperSearch, showOnlyRelevant)}</h3>
+                  <PagedList
+                    items={displayedSearchResults}
+                    renderItem={(r) => <PaperCard key={r.work_id} paper={r} variant="regular" />}
+                    emptyMessage={searchEmptyMessage}
+                  />
+                </>
+              )}
+            </>
+          )}
+
+          {mode === "explore" && exploreSubMode === "popularWorks" && (
+            <>
+              {popularError && <p className="text-error">Error: {popularError}</p>}
+              {popularData && lastPopularWorksSearch && (
+                <>
+                  <h3 className="text-center">{formatPopularWorksHeader(lastPopularWorksSearch)}</h3>
+                  <PagedList
+                    items={popularData}
+                    renderItem={(r) => <PaperCard key={r.work_id} paper={r} variant="regular" />}
+                    emptyMessage={popularPapersEmptyMessage}
+                  />
+                </>
+              )}
+            </>
+          )}
+
+          {mode === "explore" && exploreSubMode === "popularAuthors" && (
+            <>
+              {popularAuthorsError && <p className="text-error">Error: {popularAuthorsError}</p>}
+              {popularAuthorsData && lastPopularAuthorsSearch && (
+                <>
+                  <h3 className="text-center">{formatPopularAuthorsHeader(lastPopularAuthorsSearch)}</h3>
+                  <PagedList
+                    items={filteredPopularAuthors}
+                    renderItem={(a) => <AuthorCard key={a.author_id} author={a} />}
+                    emptyMessage={popularAuthorsEmptyMessage}
+                  />
+                </>
+              )}
+            </>
+          )}
+
+          {showPapersPanel && (
+            <>
+              {specificSubMode === "papers" && !workLoading && !workError && !workResults && !workData && !similarData && (
+                <p
+                  className="text-normal"
+                  style={{
+                    textAlign: "center",
+                    color: "var(--c-text-soft)",
+                    margin: "var(--sp-7) auto",
+                    maxWidth: 520,
+                    lineHeight: 1.6,
+                  }}
+                >
+                  Start typing a paper title above. As you type, suggestions will appear — selecting one fetches its details and similar papers.
+                </p>
+              )}
+              {workError && <p className="text-error">Error: {workError}</p>}
+
+              {workResults && (
+                <div style={{ marginBottom: "var(--sp-6)", padding: "var(--sp-4)", background: "var(--c-surface-raised)", border: "1px solid var(--c-border)", borderRadius: 8 }}>
+                  <h4>Select a paper to view details:</h4>
+                  <PagedList
+                    items={workResults}
+                    renderItem={(w) => (
+                      <div
+                        key={w.work_id}
+                        style={listItemStyle}
+                        onClick={() => {
+                          setWorkSelected({ id: w.work_id, title: w.title });
+                          setWorkResults(null);
+                        }}
+                      >
+                        <strong>{w.title}</strong> ({w.publication_year || "?"}) — {w.cited_by_count || 0} citations
+                      </div>
+                    )}
+                    emptyMessage="No papers found for that title."
+                  />
+                </div>
+              )}
+
+              {workData && (
+                <div>
+                  <h3 className="text-center">Paper details</h3>
+                  <PaperCard paper={workData} variant="full" />
+                </div>
+              )}
+
+              {similarData && (
+                <>
+                  <h3 className="text-center">Similar papers</h3>
+                  {shouldPaginateSimilar ? (
+                    <PagedList
+                      items={similarItems}
+                      renderItem={(s) => <PaperCard key={s?.work_id} paper={s} variant="regular" />}
+                    />
+                  ) : similarItems !== null ? (
+                    similarItems.map((s) => (
+                      <PaperCard key={s?.work_id} paper={s} variant="regular" />
+                    ))
+                  ) : (
+                    <pre style={{ background: "var(--c-surface-subtle)", padding: "var(--sp-4)", whiteSpace: "pre-wrap" }}>{JSON.stringify(similarData, null, 2)}</pre>
+                  )}
+                </>
+              )}
+            </>
+          )}
+
+          {showAuthorsPanel && (
+            <>
+              {specificSubMode === "authors" && !authorLoading && !authorError && !authorResults && !authorData && !authorWorksData && (
+                <p
+                  className="text-normal"
+                  style={{
+                    textAlign: "center",
+                    color: "var(--c-text-soft)",
+                    margin: "var(--sp-7) auto",
+                    maxWidth: 520,
+                    lineHeight: 1.6,
+                  }}
+                >
+                  Start typing an author's name above. As you type, suggestions will appear — selecting one fetches their details and papers.
+                </p>
+              )}
+              {authorError && <p className="text-error">Error: {authorError}</p>}
+
+              {authorResults && (
+                <div style={{ marginBottom: "var(--sp-6)", padding: "var(--sp-4)", background: "var(--c-surface-raised)", border: "1px solid var(--c-border)", borderRadius: 8 }}>
+                  <h4>Select an author to view papers:</h4>
+                  <PagedList
+                    items={authorResults}
+                    renderItem={(a) => (
+                      <div
+                        key={a.author_id}
+                        style={listItemStyle}
+                        onClick={() => {
+                          setAuthorSelected({ id: a.author_id, name: a.name });
+                          setAuthorResults(null);
+                        }}
+                      >
+                        <strong>{a.name}</strong> — {a.works_count ?? 0} papers · {a.cited_by_count ?? 0} citations · h-index {a.h_index ?? 0}
+                      </div>
+                    )}
+                    emptyMessage="No authors found for that name."
+                  />
+                </div>
+              )}
+
+              {authorData && (
+                <div>
+                  <h3 className="text-center">Author's details</h3>
+                  <AuthorCard author={authorData} clickable={false} />
+                </div>
+              )}
+
+              {authorWorksData && (
+                <>
+                  <h3 className="text-center">Author's papers</h3>
+                  {Array.isArray(authorWorksData.results) && authorWorksData.results.length > 0 ? (
+                    authorWorksData.results.map((w) => (
+                      <PaperCard
+                        key={w.work_id}
+                        paper={w}
+                        variant="coauthor"
+                        searchedAuthorId={authorData?.author_id || authorSelected?.id}
+                      />
+                    ))
+                  ) : (
+                    <p className="text-small">No papers found for this author.</p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <div className="footer-inner">
+
+          <h3 className="footer-heading">Our team</h3>
+          <div className="team-grid">
+            {TEAM_MEMBERS.map((m, i) => (
+              <div key={i} className="team-member">
+                <div className="team-header">
+                  <p className="team-role">{m.role || "—"}</p>
+                  <p className="team-name">{m.name}</p>
+                  <p className="team-degree">{m.degree || "—"}</p>
+                  <p className="team-university">{m.university || "—"}</p>
+                </div>
+                <div className="team-contacts">
+                  <p>Git: {m.git || "—"}</p>
+                  <p>e-mail: {m.email || "—"}</p>
+                  {m.socialLabel && <p className="team-social-label">{m.socialLabel}</p>}
+                  <p>WeChat: {m.wechat || "—"}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="footer-signature">  
+            <p className="footer-git">
+              <h3 className="footer-heading">Our Git repository</h3>
+              <a
+                href="https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library
+              </a>
+            </p>     
+            <p className="footer-description">
+              <strong className="footer-app-name">Academic Papers: Semantic Search</strong>{" "}
+              web app is a study project done as a final project for Content Management and Digital Library course. The currently used database has a 1000 paper entries, selected from 25000 most popular IT papers.
+            </p>    
+            <div className="footer-institution">
+              <p>Beijing Institute of Technology</p>
+              <p>2026</p>
+            </div>
+          </div>
+
+          <div className="footer-debug">
+            <button className="btn-sm" onClick={handleGetReady}>Check /api/ready</button>
+            {readyData !== null && <span>{JSON.stringify(readyData)}</span>}
+          </div>
+        </div>
       </footer>
-    </main>
+    </>
   );
 }

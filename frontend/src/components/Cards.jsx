@@ -1,128 +1,7 @@
 import { useState } from "react";
 
-// ============================================================
-// SHARED CARD STYLES
-// Edit these once to restyle every card format consistently.
-// ============================================================
-export const cardStyles = {
-  base: {
-    background: "#fff",
-    border: "1px solid #ddd",
-    borderRadius: 6,
-    padding: "14px 16px",
-    marginBottom: 12,
-    display: "flex",
-    flexDirection: "column",
-    gap: 6,
-    textAlign: "left",
-  },
-  header: {
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  rankBadge: {
-    fontSize: 12,
-    fontWeight: 700,
-    color: "#646cff",
-    flexShrink: 0,
-  },
-  title: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 16,
-    fontWeight: 600,
-    lineHeight: 1.35,
-    margin: 0,
-    color: "#1a1a1a",
-  },
-    titleLink: {
-    color: "#1a1a1a",
-    textDecoration: "none",
-    borderBottom: "1px dotted #aaa",
-  },
-  authors: {
-    fontSize: 13,
-    color: "#444",
-    margin: 0,
-    lineHeight: 1.45,
-  },
-  authorsFull: {
-    fontSize: 13,
-    color: "#444",
-    margin: 0,
-    lineHeight: 1.6,
-  },
-  authorLink: {
-    color: "inherit",
-    textDecoration: "none",
-    borderBottom: "1px dotted #aaa",
-  },
-  meta: {
-    fontSize: 13,
-    color: "#666",
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 4,
-    rowGap: 2,
-  },
-  metaItem: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 4,
-  },
-  metaLink: {
-    color: "#646cff",
-    textDecoration: "none",
-  },
-  sep: {
-    color: "#999",
-    margin: "0 2px",
-  },
-  abstract: {
-    fontSize: 13,
-    color: "#333",
-    lineHeight: 1.5,
-    margin: 0,
-    textAlign: "justify",
-  },
-  abstractClamp: {
-    display: "-webkit-box",
-    WebkitLineClamp: 4,
-    WebkitBoxOrient: "vertical",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  },
-  abstractHeading: {
-    fontSize: 11,
-    fontWeight: 600,
-    color: "#888",
-    margin: "4px 0 2px",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  showMoreBtn: {
-    background: "none",
-    border: "none",
-    color: "#646cff",
-    cursor: "pointer",
-    fontSize: 12,
-    fontWeight: 600,
-    padding: 0,
-    margin: "2px 0 0",
-    alignSelf: "flex-start",
-  },
-};
-
-// ============================================================
-// HELPERS
-// ============================================================
 function formatNumber(n) {
   if (n === null || n === undefined) return "0";
-  // Force en-US locale so thousands separator is a comma, not a space
-  // (some default locales render 1999 as "1 999").
   return Number(n).toLocaleString("en-US");
 }
 
@@ -141,7 +20,7 @@ function renderAuthorLink(author) {
         href={buildAuthorHref(author.id)}
         target="_blank"
         rel="noopener noreferrer"
-        style={cardStyles.authorLink}
+        className="clickable-title"
       >
         {author.name}
       </a>
@@ -150,13 +29,61 @@ function renderAuthorLink(author) {
   return <span>{author.name}</span>;
 }
 
-// ============================================================
-// PAPER CARD
-// variants: "regular" | "coauthor" | "full"
-// ============================================================
+const layout = {
+  card: {
+    width: "100%",
+    background: "var(--c-surface-raised)",
+    border: "1px solid var(--c-border)",
+    borderRadius: 8,
+    padding: "var(--sp-4)",
+    marginBottom: "var(--sp-4)",
+    display: "flex",
+    flexDirection: "column",
+    gap: "var(--sp-2)",
+    textAlign: "left",
+  },
+  header: {
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: "var(--sp-2)",
+  },
+  titleWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  rankBadge: {
+    color: "var(--c-accent)",
+    flexShrink: 0,
+  },
+  meta: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "var(--sp-2)",
+    rowGap: "var(--sp-1)",
+  },
+  metaItem: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "var(--sp-1)",
+  },
+  metaLink: {
+    color: "var(--c-accent)",
+    textDecoration: "none",
+  },
+  sep: { color: "var(--c-text-faint)", margin: "0 var(--sp-1)" },
+  abstractClamp: {
+    display: "-webkit-box",
+    WebkitLineClamp: 4,
+    WebkitBoxOrient: "vertical",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
+};
+
 export function PaperCard({ paper, variant = "regular", searchedAuthorId }) {
   const [expanded, setExpanded] = useState(false);
-
   if (!paper) return null;
 
   const isCoauthor = variant === "coauthor";
@@ -174,28 +101,29 @@ export function PaperCard({ paper, variant = "regular", searchedAuthorId }) {
   const hasAbstract = abstractText.length > 0;
   const hasRank = paper.rank !== undefined && paper.rank !== null;
 
-  // ----- Title (clickable except for the "full" self-view) -----
-  const titleNode =
-    isFull || !paper.work_id ? (
-      <h3 style={cardStyles.title}>{title}</h3>
-    ) : (
-      <h3 style={cardStyles.title}>
-        <a
-          href={buildPaperHref(paper.work_id)}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={cardStyles.titleLink}
-        >
-          {title}
-        </a>
+  const titleNode = (
+    <div style={layout.titleWrap}>
+      <h3 className="text-card-header" style={{ margin: 0 }}>
+        {isFull || !paper.work_id ? (
+          title
+        ) : (
+          <a
+            href={buildPaperHref(paper.work_id)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="clickable-title"
+          >
+            {title}
+          </a>
+        )}
       </h3>
-    );
+    </div>
+  );
 
-  // ----- Authors -----
   let authorsNode = null;
   if (isFull && sortedAuthors.length > 0) {
     authorsNode = (
-      <p style={cardStyles.authorsFull}>
+      <p className="text-normal-soft" style={{ margin: 0 }}>
         by{" "}
         {sortedAuthors.map((a, i) => (
           <span key={a.id ?? i}>
@@ -210,7 +138,7 @@ export function PaperCard({ paper, variant = "regular", searchedAuthorId }) {
     const rest = displayAuthors.length - shown.length;
     const prefix = isCoauthor ? "co-authored by " : "by ";
     authorsNode = (
-      <p style={cardStyles.authors}>
+      <p className="text-normal-soft" style={{ margin: 0 }}>
         {prefix}
         {shown.map((a, i) => (
           <span key={a.id ?? i}>
@@ -223,7 +151,6 @@ export function PaperCard({ paper, variant = "regular", searchedAuthorId }) {
     );
   }
 
-  // ----- Meta row -----
   const metaItems = [];
   if (paper.publication_year) {
     metaItems.push(<span key="year">{paper.publication_year}</span>);
@@ -240,7 +167,7 @@ export function PaperCard({ paper, variant = "regular", searchedAuthorId }) {
         href={paper.landing_page_url}
         target="_blank"
         rel="noopener noreferrer"
-        style={cardStyles.metaLink}
+        style={layout.metaLink}
       >
         DOI-link
       </a>,
@@ -253,36 +180,33 @@ export function PaperCard({ paper, variant = "regular", searchedAuthorId }) {
         href={paper.pdf_url}
         target="_blank"
         rel="noopener noreferrer"
-        style={cardStyles.metaLink}
+        style={layout.metaLink}
       >
-        PDF-link
+        PDF
       </a>,
     );
   }
 
   const metaNode =
     metaItems.length > 0 ? (
-      <div style={cardStyles.meta}>
+      <div className="text-normal-soft" style={layout.meta}>
         {metaItems.map((item, i) => (
-          <span key={i} style={cardStyles.metaItem}>
+          <span key={i} style={layout.metaItem}>
             {item}
-            {i < metaItems.length - 1 && <span style={cardStyles.sep}>·</span>}
+            {i < metaItems.length - 1 && <span style={layout.sep}>·</span>}
           </span>
         ))}
       </div>
     ) : null;
 
-  // ----- Abstract -----
   let abstractNode = null;
   if (hasAbstract) {
     abstractNode = (
       <div>
-        {isFull && <p style={cardStyles.abstractHeading}>Abstract</p>}
+        {isFull && <p className="abstract-heading">Abstract</p>}
         <p
-          style={{
-            ...cardStyles.abstract,
-            ...(!isFull && !expanded ? cardStyles.abstractClamp : {}),
-          }}
+          className="abstract-text"
+          style={!isFull && !expanded ? layout.abstractClamp : undefined}
         >
           {abstractText}
         </p>
@@ -290,7 +214,7 @@ export function PaperCard({ paper, variant = "regular", searchedAuthorId }) {
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            style={cardStyles.showMoreBtn}
+            className="show-more-btn"
           >
             {expanded ? "Show less" : "Show more"}
           </button>
@@ -300,10 +224,14 @@ export function PaperCard({ paper, variant = "regular", searchedAuthorId }) {
   }
 
   return (
-    <div style={cardStyles.base}>
-      <div style={cardStyles.header}>
+    <div style={layout.card}>
+      <div style={layout.header}>
         {titleNode}
-        {hasRank && <span style={cardStyles.rankBadge}>[#{paper.rank}]</span>}
+        {hasRank && (
+          <span className="text-card-header" style={layout.rankBadge}>
+            [#{paper.rank}]
+          </span>
+        )}
       </div>
       {authorsNode}
       {metaNode}
@@ -312,30 +240,28 @@ export function PaperCard({ paper, variant = "regular", searchedAuthorId }) {
   );
 }
 
-// ============================================================
-// AUTHOR CARD
-// ============================================================
 export function AuthorCard({ author, clickable = true }) {
   if (!author) return null;
 
   const affiliation = (author.affiliation ?? "").trim();
   const name = author.name || "(unnamed author)";
 
-  const titleNode =
-    clickable && author.author_id ? (
-      <h3 style={cardStyles.title}>
+  const titleNode = (
+    <h3 className="text-card-header" style={{ margin: 0 }}>
+      {clickable && author.author_id ? (
         <a
           href={buildAuthorHref(author.author_id)}
           target="_blank"
           rel="noopener noreferrer"
-          style={cardStyles.titleLink}
+          className="clickable-title"
         >
           {name}
         </a>
-      </h3>
-    ) : (
-      <h3 style={cardStyles.title}>{name}</h3>
-    );
+      ) : (
+        name
+      )}
+    </h3>
+  );
 
   const metaItems = [];
   if (author.works_count !== null && author.works_count !== undefined) {
@@ -353,20 +279,24 @@ export function AuthorCard({ author, clickable = true }) {
 
   const metaNode =
     metaItems.length > 0 ? (
-      <div style={cardStyles.meta}>
+      <div className="text-normal-soft" style={layout.meta}>
         {metaItems.map((item, i) => (
-          <span key={i} style={cardStyles.metaItem}>
+          <span key={i} style={layout.metaItem}>
             {item}
-            {i < metaItems.length - 1 && <span style={cardStyles.sep}>·</span>}
+            {i < metaItems.length - 1 && <span style={layout.sep}>·</span>}
           </span>
         ))}
       </div>
     ) : null;
 
   return (
-    <div style={cardStyles.base}>
+    <div style={layout.card}>
       {titleNode}
-      {affiliation && <p style={cardStyles.authors}>from {affiliation}</p>}
+      {affiliation && (
+        <p className="text-normal-soft" style={{ margin: 0 }}>
+          from {affiliation}
+        </p>
+      )}
       {metaNode}
     </div>
   );

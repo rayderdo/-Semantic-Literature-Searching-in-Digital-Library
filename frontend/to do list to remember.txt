@@ -1,34 +1,68 @@
 to do list to remember
 
-alright now the basic things all seem to work. we will come back to error messages later when we will refine visuals. right now lets finally do the search results not like a 
-
-
-
-Right now i want to turn plain JSON search results blobs into actual visual cards. I will give you current JSON results for all tabs and tabs' subsections just for full clarification of all the results we have
-
-
 Now i want to raise a quick question of why on the page the user would need information about checking status of the page: {"status":"ready","database":"connected","work_count":1000}. I think this information might be included in the footer block late
-
-
-Author papers to Author's papers
 
 add footer
 
-up button
-
 favicon
 
-Lets work on text and text styles now.
-contents:
-- remove headings from the Search specific search area subsections ("Papers" and "Authors"). Labels for input fields make the two subsections purposes obvious already
-- for explore tab we put a heading "Similarity searching" and move the current text below it ("Find papers related to your query based on cosine similarity of their embedding vectors." ). This text will be a normal style.
-styles:
-Normal text should be in a bigger font, especially considering this is a digital library app. So run through all the font sizes used and make sure there are only 2-3 (max 4) sizes used across the entire app to ensure visual consistency. Bigger fonts (with or without boldness) makes for a specific level of a heading. So the text styles would be:
-- small (e.g. size 12, used for text hints in the search parameters sections)
-- normal (e.g size 14, used for abstract text and all other card's info except title, and also used for labels in the search sections, for pagination. abstract text should be easily readable, so it should also have some paragraph spacing and maybe even some tab paragraph indents.)
-- normal bold (normal font but in bold, can be not fully black to lessen its visual weight. used for example for "abstract" heading in search specific paper card, for accent on pagination numbers like how they are currently)
-- card header (e.g. font size 16, if the title is clickable then it should be underlined, also used for ranks in the cards)
-- page midheader (#2 font, size 14, used for explore tab section's headers: "Similarity searching", "Popular papers", "Popular authors")
-- page header (#2 font family, size 16. used for Explore and Searche specific buttons' text, and also for headers for search results like "Papers for "neural networks" (up to 2026, best matches only)")
-- page title (#2 font family, way bigger size)
-the #2 font can be a bit fuller and rounder and bolder. it shouldn't clach with the current regular #1 font.
+
+remove any hard coded colors, padding/margin values, instead make them in a way that they can be changed from on place with change applied everywhere
+
+if a search is currently being loaded in any tab, lets also display it as a current loading search status (if it still loads) in that subsection when it's minimized (like how we show the loaded current search for that subsection)
+
+now i want you to help me restructure my files in a cleaner, more logical way, but without breaking them into too small. Because i see a problem of having everything bundled app in a giant app.jsx, which will also have now can 
+
+now can you help me set up a footer. it should be stuck to the bottom of the page (in a situation where the page has very little contents), otherwise it will be like normal block that you will normally see when you scroll down enough. The footer is solid background-filled with lighter version of our accent color, like how our inactive tab's color is (but i'd like it to be a bit lighted, both for the inactive tab and the footer).
+
+The footer's contents (with remarks in brackets):
+Developer team (page heading)
+
+(there are 5 people in the team, we show their information as blocks that fit in one line but move to the next row if the width gets too narrow, each person's block follows the same format. for people who i do not have personal information for yet we use placeholder text, but some people might now have some fields)
+
+(centered text for the person's block)
+Frontend and Audit (bold accentuated text)
+Malinkina Ekaterina
+BSc Computer Science (Design)
+Itkutsk State University, Russia
+(left-justified text for the person's block)
+Git: malinkinaka-boop
+e-mail: makinkinae@gmail.com
+Social media for contacts:
+WeChat ID: m411nk1n4
+
+Backend API
+Muhammad Yasir Imam 
+MS Software Engineering 
+Git: muhammadyasirimam
+e-mail: imam.muhammadyasir@bit.edu.cn
+WeChat: myasirimam
+
+Search embedding
+群聊 (Maple)
+(placeholder fields)
+
+Database & ingestion
+Juliette Rey
+(placeholder text for other fields for now)
+
+Alina Blinova
+BS Multimedia Journalism
+Innopolis University 
+Git: rayderdo 
+e-mail: alinka.blinova-1720@mail.ru
+WeChat: wxid_pabf1e0jhi1m12
+
+(the text below is centered, three blocks one above the next)
+Git: https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library
+
+Academic Papers: Semantic Search (boldened text, accentuated) web app is a study project done as a final project for Content Management and Digital Library course. The currently used database has a 1000 paper entries, selected from 25000 most popular IT papers.
+
+Beijing Institute of Technology
+
+2026
+
+
+
+updated app.jsx and controls.css
+
