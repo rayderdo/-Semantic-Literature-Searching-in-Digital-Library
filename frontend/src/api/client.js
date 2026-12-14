@@ -41,8 +41,8 @@ export function getHealth() {
   return request("/api/health");
 }
 
-export function getReady() {
-  return request("/api/ready");
+export function getReady({ signal } = {}) {
+  return request("/api/ready", { signal });
 }
 
 export function searchPapers({ q, k = 10, yearFrom, yearTo, rerank, signal } = {}) {

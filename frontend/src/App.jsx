@@ -11,8 +11,10 @@ import {
   getAuthorWorks,
 } from "./api/client";
 import PagedList, { FETCH_LIMIT } from "./components/PagedList";
-import Spinner from "./components/Spinner";
 import { PaperCard, AuthorCard } from "./components/Cards";
+import Header from "./components/Header";
+import Footer from "./components/Footer";
+import { LoadingIndicator, MinimizedHeader } from "./components/UI";
 
 const SIMILARITY_THRESHOLD_RATIO = 0.8;
 const MIN_YEAR = 1800;
@@ -26,54 +28,6 @@ const AUTHOR_WORKS_OFFSET = 0;
 const SUBMIT_TABS = ["papers", "popularWorks", "popularAuthors"];
 
 const EMPTY_ARRAY = [];
-
-const TEAM_MEMBERS = [
-  {
-    role: "Frontend and Audit",
-    name: "Malinkina Ekaterina",
-    degree: "BSc Computer Science (Design)",
-    university: "Itkutsk State University, Russia",
-    git: "malinkinaka-boop",
-    email: "makinkinae@gmail.com",
-    wechat: "m411nk1n4",
-  },
-  {
-    role: "Backend API",
-    name: "Muhammad Yasir Imam",
-    degree: "MS Software Engineering",
-    university: "Beijing Institute of Technology",
-    git: "muhammadyasirimam",
-    email: "imam.muhammadyasir@bit.edu.cn",
-    wechat: "myasirimam",
-  },
-  {
-    role: "Search Embedding",
-    name: "Maple 付博文",
-    degree: "BSc Computer Science",
-    university: "Beijing Institute of Technology",
-    git: "Map1ePoi",
-    email: "15904541906@163.com",
-    wechat: "ff2005118ff",
-  },
-  {
-    role: "Database & Ingestion",
-    name: "Juliette Rey",
-    degree: null,
-    university: null,
-    git: "juliette01rey",
-    email: null,
-    wechat: null,
-  },
-  {
-    role: "Analytics & Documentation",
-    name: "Alina Blinova",
-    degree: "BS Multimedia Journalism",
-    university: "Innopolis University",
-    git: "rayderdo",
-    email: "alinka.blinova-1720@mail.ru",
-    wechat: "wxid_pabf1e0jhi1m12",
-  },
-];
 
 const hintStyle = {
   margin: 0,
@@ -177,72 +131,6 @@ function readInitialFromUrl() {
   };
 }
 
-function MinimizedHeader({ title, hint }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: "var(--sp-2)" }}>
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--sp-1)", minWidth: 0 }}>
-        <h4 style={{ margin: 0 }}>{title}</h4>
-        {hint && (
-          <span className="text-small" style={{ color: "var(--c-text-soft)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
-            {hint}
-          </span>
-        )}
-      </div>
-      <svg 
-        width="24" 
-        height="24" 
-        viewBox="0 0 24 24" 
-        fill="none" 
-        stroke="var(--c-text-mute)" 
-        strokeWidth="2" 
-        strokeLinecap="round" 
-        strokeLinejoin="round" 
-        style={{ flexShrink: 0 }}
-      >
-        <path d="M6 9l6 6 6-6" />
-      </svg>
-    </div>
-  );
-}
-
-function SlowMessage({ reranked }) {
-  return (
-    <p
-      className="text-small"
-      style={{
-        margin: "var(--sp-2) auto 0",
-        maxWidth: 520,
-        lineHeight: 1.4,
-        textAlign: "center",
-      }}
-    >
-      {reranked
-        ? "This search is taking longer than usual. Reranked queries can take 2–3 minutes — the model is loading and scoring candidates. Thank you for your patience."
-        : "This search is taking longer than usual. The embedding model may still be loading — the first queries of a session can take a while. Thank you for your patience."}
-    </p>
-  );
-}
-
-function LoadingIndicator({ label, showSlowMessage, slowReranked = false }) {
-  return (
-    <div style={{ textAlign: "center", margin: "var(--sp-5) 0 var(--sp-6)" }}>
-      <span
-        className="text-normal"
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "var(--sp-1)",
-          color: "var(--c-text-mute)",
-        }}
-      >
-        <Spinner size={16} />
-        <span>{label}</span>
-      </span>
-      {showSlowMessage && <SlowMessage reranked={slowReranked} />}
-    </div>
-  );
-}
-
 export default function App() {
   const initial = useMemo(() => readInitialFromUrl(), []);
 
@@ -312,21 +200,6 @@ export default function App() {
   const [authorData, setAuthorData] = useState(null);
   const [authorWorksData, setAuthorWorksData] = useState(null);
   const [authorError, setAuthorError] = useState(null);
-
-  // --- Sticky Header & Scroll Logic ---
-  const [isSticky, setIsSticky] = useState(false);
-  const sentinelRef = useRef(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsSticky(!entry.isIntersecting),
-      { rootMargin: "-2px 0px 0px 0px" }
-    );
-    if (sentinelRef.current) observer.observe(sentinelRef.current);
-    return () => {
-      if (sentinelRef.current) observer.unobserve(sentinelRef.current);
-    };
-  }, []);
 
   const isAnyRealtimeLoading = workLoading || authorLoading;
 
@@ -711,48 +584,10 @@ export default function App() {
       (specificSubMode === null &&
         (authorSelected || authorData || authorWorksData || authorResults || authorError)));
 
-  const renderTabs = () => (
-    <div className="tabs-container">
-      <button
-        className={`tab-btn${mode === "explore" ? " active" : ""}`}
-        onClick={() => {
-          setMode("explore");
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-      >
-        Explore
-      </button>
-      <button
-        className={`tab-btn${mode === "searchSpecific" ? " active" : ""}`}
-        onClick={() => {
-          setMode("searchSpecific");
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-      >
-        Search <span className="hide-mobile">specific</span>
-      </button>
-    </div>
-  );
-
   return (
     <>
       <main>
-        {/* Sticky Header */}
-        <div className={`sticky-header ${isSticky ? "visible" : ""}`}>
-          <div className="sticky-content">
-            {renderTabs()}
-            <h1 className="sticky-title">Academic Papers: Semantic Search</h1>
-          </div>
-        </div>
-
-        {/* Normal Header Flow */}
-        <div>
-          <h1>Academic Papers: Semantic Search</h1>
-          {renderTabs()}
-        </div>
-
-        {/* Sentinel for IntersectionObserver */}
-        <div ref={sentinelRef} style={{ height: 0 }}></div>
+        <Header mode={mode} onModeChange={setMode} />
 
         <section>
           {mode === "explore" && (
@@ -1160,57 +995,7 @@ export default function App() {
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="footer-inner">
-          <section className="footer-section">
-            <h3 className="footer-heading">About this project</h3>
-            <p className="footer-description">
-              <strong className="footer-app-name">Academic Papers: Semantic Search</strong>{" "}
-              is a digital library that helps students and researchers discover relevant literature through semantic search. Unlike traditional keyword matching, it retrieves papers whose content is conceptually related to your query — making academic discovery faster, smarter, and more intuitive.
-            </p>
-          </section>
-
-          <section className="footer-section">
-            <h3 className="footer-heading">Our team</h3>
-            <div className="team-grid">
-              {TEAM_MEMBERS.map((m, i) => (
-                <div key={i} className="team-member">
-                  <div className="team-header">
-                    {m.role && <p className="team-role">{m.role}</p>}
-                    <p className="team-name">{m.name}</p>
-                    {m.degree && <p className="team-degree">{m.degree}</p>}
-                    {m.university && <p className="team-university">{m.university}</p>}
-                  </div>
-                  <div className="team-contacts">
-                    {m.git && <p>Git: {m.git}</p>}
-                    {m.email && <p>e-mail: {m.email}</p>}
-                    {m.wechat && <p>WeChat: {m.wechat}</p>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="footer-section">
-            <h3 className="footer-heading">Our Git repository</h3>
-            <a
-              href="https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="footer-git-link"
-            >
-              https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library
-            </a>
-            <p className="footer-description">
-              This web app is an academic team project created as a final assignment for the Content Management and Digital Library course. The database currently contains 1,000 papers, selected from the 25,000 most popular IT papers.
-            </p>
-            <div className="footer-institution">
-              <p>Beijing Institute of Technology</p>
-              <p>2026</p>
-            </div>
-          </section>
-        </div>
-      </footer>
+      <Footer />
     </>
   );
 }

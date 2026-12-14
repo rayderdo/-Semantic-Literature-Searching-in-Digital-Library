@@ -246,3 +246,17 @@ h4 {
 .text-center {
   text-align: center;
 }
+
+/* ---------- Mobile page-level rules ---------- */
+@media (max-width: 670px) {
+  /* Tighter page side padding so content fits narrow widths */
+  main {
+    padding-left: calc(var(--sp-2) + var(--sp-1));
+    padding-right: calc(var(--sp-2) + var(--sp-1));
+  }
+
+  /* Page title shrinks to match the active tab's size */
+  h1 {
+    font-size: calc(var(--fs-page-header) + var(--sp-1));
+  }
+}

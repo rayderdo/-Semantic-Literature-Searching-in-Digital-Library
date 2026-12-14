@@ -1,0 +1,150 @@
+/* ============================================================
+   HEADER — tabs, sticky header, and their mobile rules.
+   ============================================================ */
+
+/* ---------- Bookmark Tabs ---------- */
+.tabs-container {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end; /* Aligns tabs to the bottom line */
+  gap: 4px;
+  border-bottom: 2px solid var(--c-accent);
+  margin-bottom: var(--sp-5);
+}
+
+button.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 32px 6px;
+  border-radius: 12px 12px 0 0;
+  border: none; /* Removed outline */
+  background: var(--c-accent-soft); /* Fully colored */
+  color: var(--c-text-main);
+  font-family: var(--font-accent);
+  font-size: var(--fs-normal);
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 4px; /* Creates the gap above the line for inactive tabs */
+  transition: all 0.2s ease;
+}
+
+button.tab-btn:hover:not(.active) {
+  background: color-mix(in srgb, var(--c-accent-soft) 80%, white);
+}
+
+button.tab-btn.active {
+  background: var(--c-accent);
+  color: var(--c-text-on-accent);
+  margin-bottom: -2px; /* Pulls the tab down to perfectly cover the border */
+  padding-top: 12px; /* Makes the active tab taller */
+  padding-bottom: 10px;
+  font-size: var(--fs-page-header);
+}
+
+/* ---------- Sticky Header ---------- */
+.sticky-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: var(--c-surface-page);
+  border-bottom: 2px solid var(--c-accent); /* Strictly matches active tab */
+  transform: translateY(-100%);
+  opacity: 0;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+  pointer-events: none;
+}
+
+/* The "rolled under" fade effect */
+.sticky-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -18px; /* Starts right BELOW the 2px accent border */
+  height: 16px;
+  background: linear-gradient(to bottom, var(--c-surface-page) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.sticky-header.visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sticky-content {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end; /* Aligns to the bottom line */
+  gap: var(--sp-4);
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 4px var(--sp-6) 0; /* Reduced top padding */
+}
+
+.sticky-title {
+  margin: 0 0 var(--sp-1) 0; /* Lowered to visually center with the active tab */
+  font-size: 18px;
+  font-family: var(--font-accent);
+  font-weight: 700;
+  color: var(--c-text-main);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Sticky-specific tab adjustments */
+.sticky-content .tabs-container {
+  border-bottom: none; /* Header provides the shelf */
+  margin-bottom: 0;
+}
+
+.sticky-content button.tab-btn {
+  padding: 8px 24px 4px;
+}
+
+.sticky-content button.tab-btn.active {
+  padding-top: 10px;
+  padding-bottom: 6px;
+}
+
+/* ---------- Mobile Header ---------- */
+@media (max-width: 670px) {
+  .hide-mobile {
+    display: none;
+  }
+
+  .sticky-content {
+    gap: var(--sp-3);
+    padding-left: calc(var(--sp-4) + var(--sp-1));  /* 20px */
+    padding-right: calc(var(--sp-4) + var(--sp-1)); /* 20px */
+  }
+
+  button.tab-btn {
+    padding: 10px 16px 6px; /* Shortened side padding */
+    font-size: var(--fs-small); /* One size smaller */
+  }
+
+  button.tab-btn.active {
+    font-size: var(--fs-normal);
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+
+  .sticky-title {
+    font-size: var(--fs-normal); /* Matches active tab size */
+  }
+
+  .sticky-content button.tab-btn {
+    padding: 8px 16px 4px;
+    font-size: var(--fs-small);
+  }
+
+  .sticky-content button.tab-btn.active {
+    padding-top: 10px;
+    padding-bottom: 6px;
+    font-size: var(--fs-normal);
+  }
+}
