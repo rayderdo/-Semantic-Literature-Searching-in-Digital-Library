@@ -31,7 +31,8 @@
 
   --c-focus-ring: color-mix(in srgb, var(--c-accent) 25%, transparent);
 
-  --c-danger: #c0392b;
+  /* --c-danger: #c0392b; */ /* old bright red */
+  --c-danger: #9d4d56;      /* softer, muted burgundy */
 
   /* ============================================================
      SPACING SCALE
@@ -176,9 +177,11 @@ h4 {
 
 .text-error {
   font-size: var(--fs-normal);
+  font-weight: 600;             /* bold */
+  text-align: center;           /* centered */
   line-height: 1.5;
   color: var(--c-danger);
-  margin: 0 0 var(--sp-4);
+  margin: var(--sp-4) 0;        /* a bit of breathing room top and bottom */
 }
 
 .text-card-header {

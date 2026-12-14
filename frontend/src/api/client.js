@@ -18,7 +18,6 @@ async function request(path, { signal } = {}) {
       if (typeof body?.detail === "string") {
         detail = body.detail;
       } else if (Array.isArray(body?.detail)) {
-        // FastAPI validation errors: [{loc, msg, type}, ...]
         detail = body.detail.map((e) => e.msg || JSON.stringify(e)).join("; ");
       } else if (body?.detail) {
         detail = JSON.stringify(body.detail);
@@ -62,13 +61,13 @@ export function searchPapers({ q, k = 10, yearFrom, yearTo, rerank, signal } = {
   return request(`/api/search?${params.toString()}`, { signal });
 }
 
-export function getWork(workId) {
-  return request(`/api/works/${encodeURIComponent(workId)}`);
+export function getWork(workId, { signal } = {}) {
+  return request(`/api/works/${encodeURIComponent(workId)}`, { signal });
 }
 
-export function getSimilarWorks(workId, { k = 10 } = {}) {
+export function getSimilarWorks(workId, { k = 10, signal } = {}) {
   const params = new URLSearchParams({ k: String(k) });
-  return request(`/api/works/${encodeURIComponent(workId)}/similar?${params.toString()}`);
+  return request(`/api/works/${encodeURIComponent(workId)}/similar?${params.toString()}`, { signal });
 }
 
 export function searchWorks({ q, k = 10, yearFrom, yearTo, signal } = {}) {
@@ -87,21 +86,21 @@ export function getPopularWorks({ k = 10, yearFrom, yearTo, signal } = {}) {
   return searchWorks({ k, yearFrom, yearTo, signal });
 }
 
-export function searchAuthors({ q, k = 10 } = {}) {
+export function searchAuthors({ q, k = 10, signal } = {}) {
   const params = new URLSearchParams({ q: q.trim(), k: String(k) });
-  return request(`/api/authors?${params.toString()}`);
+  return request(`/api/authors?${params.toString()}`, { signal });
 }
 
-export function getAuthor(authorId) {
-  return request(`/api/authors/${encodeURIComponent(authorId)}`);
+export function getAuthor(authorId, { signal } = {}) {
+  return request(`/api/authors/${encodeURIComponent(authorId)}`, { signal });
 }
 
-export function getAuthorWorks(authorId, { k = 20, offset = 0, order = "recent" } = {}) {
+export function getAuthorWorks(authorId, { k = 20, offset = 0, order = "recent", signal } = {}) {
   const params = new URLSearchParams();
   params.set("k", String(k));
   params.set("offset", String(offset));
   params.set("order", order);
-  return request(`/api/authors/${encodeURIComponent(authorId)}/works?${params.toString()}`);
+  return request(`/api/authors/${encodeURIComponent(authorId)}/works?${params.toString()}`, { signal });
 }
 
 export function getPopularAuthors({ k = 10, yearFrom, yearTo, signal } = {}) {

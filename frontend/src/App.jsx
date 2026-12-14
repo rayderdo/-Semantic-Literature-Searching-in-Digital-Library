@@ -9,7 +9,6 @@ import {
   getPopularAuthors,
   getAuthor,
   getAuthorWorks,
-  getReady,
 } from "./api/client";
 import PagedList, { FETCH_LIMIT } from "./components/PagedList";
 import Spinner from "./components/Spinner";
@@ -26,9 +25,11 @@ const AUTHOR_WORKS_K = 20;
 const AUTHOR_WORKS_OFFSET = 0;
 const SUBMIT_TABS = ["papers", "popularWorks", "popularAuthors"];
 
+const EMPTY_ARRAY = [];
+
 const TEAM_MEMBERS = [
   {
-    role: "Frontend and Audit:",
+    role: "Frontend and Audit",
     name: "Malinkina Ekaterina",
     degree: "BSc Computer Science (Design)",
     university: "Itkutsk State University, Russia",
@@ -37,34 +38,34 @@ const TEAM_MEMBERS = [
     wechat: "m411nk1n4",
   },
   {
-    role: "Backend API:",
+    role: "Backend API",
     name: "Muhammad Yasir Imam",
     degree: "MS Software Engineering",
-    university: null,
+    university: "Beijing Institute of Technology",
     git: "muhammadyasirimam",
     email: "imam.muhammadyasir@bit.edu.cn",
     wechat: "myasirimam",
   },
   {
-    role: "Search embedding:",
-    name: "群聊 (Maple)",
-    degree: null,
-    university: null,
-    git: null,
-    email: null,
-    wechat: null,
+    role: "Search Embedding",
+    name: "Maple 付博文",
+    degree: "BSc Computer Science",
+    university: "Beijing Institute of Technology",
+    git: "Map1ePoi",
+    email: "15904541906@163.com",
+    wechat: "ff2005118ff",
   },
   {
-    role: "Database & ingestion:",
+    role: "Database & Ingestion",
     name: "Juliette Rey",
     degree: null,
     university: null,
-    git: null,
+    git: "juliette01rey",
     email: null,
     wechat: null,
   },
   {
-    role: "Analytics & Documentation:",
+    role: "Analytics & Documentation",
     name: "Alina Blinova",
     degree: "BS Multimedia Journalism",
     university: "Innopolis University",
@@ -147,7 +148,9 @@ function readInitialFromUrl() {
     const params = new URLSearchParams(window.location.search);
     const view = params.get("view");
     const id = params.get("id");
-    if (id && view === "paper") {
+    const isValidId = id && id !== "undefined" && id !== "null";
+
+    if (isValidId && view === "paper") {
       return {
         mode: "searchSpecific",
         specificSubMode: null,
@@ -155,7 +158,7 @@ function readInitialFromUrl() {
         authorSelected: null,
       };
     }
-    if (id && view === "author") {
+    if (isValidId && view === "author") {
       return {
         mode: "searchSpecific",
         specificSubMode: null,
@@ -310,8 +313,6 @@ export default function App() {
   const [authorWorksData, setAuthorWorksData] = useState(null);
   const [authorError, setAuthorError] = useState(null);
 
-  const [readyData, setReadyData] = useState(null);
-
   // --- Sticky Header & Scroll Logic ---
   const [isSticky, setIsSticky] = useState(false);
   const sentinelRef = useRef(null);
@@ -381,13 +382,13 @@ export default function App() {
     };
   }, []);
 
-  const allSearchResults = searchResults?.results ?? [];
+  const allSearchResults = searchResults?.results ?? EMPTY_ARRAY;
 
   const relevantSearchResults = useMemo(() => {
-    if (!searchResults) return [];
+    if (!searchResults) return EMPTY_ARRAY;
     const best = searchResults.best_similarity ?? 0;
     const threshold = best * SIMILARITY_THRESHOLD_RATIO;
-    return (searchResults.results ?? []).filter(
+    return (searchResults.results ?? EMPTY_ARRAY).filter(
       (r) => (r.routes?.dense?.score ?? 0) >= threshold,
     );
   }, [searchResults]);
@@ -400,7 +401,7 @@ export default function App() {
       : "No highly relevant matches — try unchecking 'Best matches only'.";
 
   const filteredPopularAuthors = useMemo(() => {
-    if (!popularAuthorsData) return [];
+    if (!popularAuthorsData) return EMPTY_ARRAY;
     const min = Number(popularAuthorsMinCitations) || 0;
     return popularAuthorsData.filter((a) => (a.cited_by_count ?? 0) >= min);
   }, [popularAuthorsData, popularAuthorsMinCitations]);
@@ -440,6 +441,8 @@ export default function App() {
       return;
     }
 
+    const controller = new AbortController();
+
     const timer = setTimeout(async () => {
       setWorkLoading(true);
       try {
@@ -447,27 +450,33 @@ export default function App() {
         if (workSelected) {
           const effectiveK = clampSimilarK(similarK);
           const [w, s] = await Promise.all([
-            getWork(workSelected.id),
-            getSimilarWorks(workSelected.id, { k: effectiveK }),
+            getWork(workSelected.id, { signal: controller.signal }),
+            getSimilarWorks(workSelected.id, { k: effectiveK, signal: controller.signal }),
           ]);
+          if (controller.signal.aborted) return;
           setWorkData(w);
           setSimilarData(s);
           setWorkResults(null);
           return;
         }
-        const results = await searchWorks({ q, k: FETCH_LIMIT });
+        const results = await searchWorks({ q, k: FETCH_LIMIT, signal: controller.signal });
+        if (controller.signal.aborted) return;
         setWorkResults(results);
         setWorkData(null);
         setSimilarData(null);
       } catch (err) {
+        if (controller.signal.aborted || err?.name === "AbortError") return;
         setWorkError(err.message);
         setWorkData(null); setWorkResults(null); setSimilarData(null);
       } finally {
-        setWorkLoading(false);
+        if (!controller.signal.aborted) setWorkLoading(false);
       }
     }, 400);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [workQuery, workSelected, specificSubMode, mode, similarK]);
 
   useEffect(() => {
@@ -486,33 +495,41 @@ export default function App() {
       return;
     }
 
+    const controller = new AbortController();
+
     const timer = setTimeout(async () => {
       setAuthorLoading(true);
       try {
         setAuthorError(null);
         if (authorSelected) {
           const [a, w] = await Promise.all([
-            getAuthor(authorSelected.id),
-            getAuthorWorks(authorSelected.id, { k: AUTHOR_WORKS_K, offset: AUTHOR_WORKS_OFFSET, order: authorOrder }),
+            getAuthor(authorSelected.id, { signal: controller.signal }),
+            getAuthorWorks(authorSelected.id, { k: AUTHOR_WORKS_K, offset: AUTHOR_WORKS_OFFSET, order: authorOrder, signal: controller.signal }),
           ]);
+          if (controller.signal.aborted) return;
           setAuthorData(a);
           setAuthorWorksData(w);
           setAuthorResults(null);
           return;
         }
-        const results = await searchAuthors({ q, k: FETCH_LIMIT });
+        const results = await searchAuthors({ q, k: FETCH_LIMIT, signal: controller.signal });
+        if (controller.signal.aborted) return;
         setAuthorResults(results);
         setAuthorData(null);
         setAuthorWorksData(null);
       } catch (err) {
+        if (controller.signal.aborted || err?.name === "AbortError") return;
         setAuthorError(err.message);
         setAuthorData(null); setAuthorResults(null); setAuthorWorksData(null);
       } finally {
-        setAuthorLoading(false);
+        if (!controller.signal.aborted) setAuthorLoading(false);
       }
     }, 400);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [authorQuery, authorSelected, specificSubMode, mode, authorOrder]);
 
   function abortAllPending() {
@@ -631,11 +648,6 @@ export default function App() {
     } else if (exploreSubMode === "popularAuthors") {
       await handlePopularAuthors();
     }
-  }
-
-  async function handleGetReady() {
-    try { setReadyData(await getReady()); }
-    catch (err) { setReadyData({ error: err.message }); }
   }
 
   const currentSubmitTab =
@@ -966,7 +978,7 @@ export default function App() {
 
           {mode === "explore" && exploreSubMode === "search" && (
             <>
-              {searchError && <p className="text-error">Error: {searchError}</p>}
+              {searchError && <p className="text-error">{searchError}</p>}
               {searchResults && lastPaperSearch && (
                 <>
                   <h3 className="text-center">{formatPaperSearchHeader(lastPaperSearch, showOnlyRelevant)}</h3>
@@ -982,7 +994,7 @@ export default function App() {
 
           {mode === "explore" && exploreSubMode === "popularWorks" && (
             <>
-              {popularError && <p className="text-error">Error: {popularError}</p>}
+              {popularError && <p className="text-error">{popularError}</p>}
               {popularData && lastPopularWorksSearch && (
                 <>
                   <h3 className="text-center">{formatPopularWorksHeader(lastPopularWorksSearch)}</h3>
@@ -998,7 +1010,7 @@ export default function App() {
 
           {mode === "explore" && exploreSubMode === "popularAuthors" && (
             <>
-              {popularAuthorsError && <p className="text-error">Error: {popularAuthorsError}</p>}
+              {popularAuthorsError && <p className="text-error">{popularAuthorsError}</p>}
               {popularAuthorsData && lastPopularAuthorsSearch && (
                 <>
                   <h3 className="text-center">{formatPopularAuthorsHeader(lastPopularAuthorsSearch)}</h3>
@@ -1028,7 +1040,7 @@ export default function App() {
                   Start typing a paper title above. As you type, suggestions will appear — selecting one fetches its details and similar papers.
                 </p>
               )}
-              {workError && <p className="text-error">Error: {workError}</p>}
+              {workError && <p className="text-error">{workError}</p>}
 
               {workResults && (
                 <div style={{ marginBottom: "var(--sp-6)", padding: "var(--sp-4)", background: "var(--c-surface-raised)", border: "1px solid var(--c-border)", borderRadius: 8 }}>
@@ -1095,7 +1107,7 @@ export default function App() {
                   Start typing an author's name above. As you type, suggestions will appear — selecting one fetches their details and papers.
                 </p>
               )}
-              {authorError && <p className="text-error">Error: {authorError}</p>}
+              {authorError && <p className="text-error">{authorError}</p>}
 
               {authorResults && (
                 <div style={{ marginBottom: "var(--sp-6)", padding: "var(--sp-4)", background: "var(--c-surface-raised)", border: "1px solid var(--c-border)", borderRadius: 8 }}>
@@ -1150,52 +1162,53 @@ export default function App() {
 
       <footer className="site-footer">
         <div className="footer-inner">
-
-          <h3 className="footer-heading">Our team</h3>
-          <div className="team-grid">
-            {TEAM_MEMBERS.map((m, i) => (
-              <div key={i} className="team-member">
-                <div className="team-header">
-                  <p className="team-role">{m.role || "—"}</p>
-                  <p className="team-name">{m.name}</p>
-                  <p className="team-degree">{m.degree || "—"}</p>
-                  <p className="team-university">{m.university || "—"}</p>
-                </div>
-                <div className="team-contacts">
-                  <p>Git: {m.git || "—"}</p>
-                  <p>e-mail: {m.email || "—"}</p>
-                  {m.socialLabel && <p className="team-social-label">{m.socialLabel}</p>}
-                  <p>WeChat: {m.wechat || "—"}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="footer-signature">  
-            <p className="footer-git">
-              <h3 className="footer-heading">Our Git repository</h3>
-              <a
-                href="https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library
-              </a>
-            </p>     
+          <section className="footer-section">
+            <h3 className="footer-heading">About this project</h3>
             <p className="footer-description">
               <strong className="footer-app-name">Academic Papers: Semantic Search</strong>{" "}
-              web app is a study project done as a final project for Content Management and Digital Library course. The currently used database has a 1000 paper entries, selected from 25000 most popular IT papers.
-            </p>    
+              is a digital library that helps students and researchers discover relevant literature through semantic search. Unlike traditional keyword matching, it retrieves papers whose content is conceptually related to your query — making academic discovery faster, smarter, and more intuitive.
+            </p>
+          </section>
+
+          <section className="footer-section">
+            <h3 className="footer-heading">Our team</h3>
+            <div className="team-grid">
+              {TEAM_MEMBERS.map((m, i) => (
+                <div key={i} className="team-member">
+                  <div className="team-header">
+                    {m.role && <p className="team-role">{m.role}</p>}
+                    <p className="team-name">{m.name}</p>
+                    {m.degree && <p className="team-degree">{m.degree}</p>}
+                    {m.university && <p className="team-university">{m.university}</p>}
+                  </div>
+                  <div className="team-contacts">
+                    {m.git && <p>Git: {m.git}</p>}
+                    {m.email && <p>e-mail: {m.email}</p>}
+                    {m.wechat && <p>WeChat: {m.wechat}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="footer-section">
+            <h3 className="footer-heading">Our Git repository</h3>
+            <a
+              href="https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="footer-git-link"
+            >
+              https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library
+            </a>
+            <p className="footer-description">
+              This web app is an academic team project created as a final assignment for the Content Management and Digital Library course. The database currently contains 1,000 papers, selected from the 25,000 most popular IT papers.
+            </p>
             <div className="footer-institution">
               <p>Beijing Institute of Technology</p>
               <p>2026</p>
             </div>
-          </div>
-
-          <div className="footer-debug">
-            <button className="btn-sm" onClick={handleGetReady}>Check /api/ready</button>
-            {readyData !== null && <span>{JSON.stringify(readyData)}</span>}
-          </div>
+          </section>
         </div>
       </footer>
     </>
