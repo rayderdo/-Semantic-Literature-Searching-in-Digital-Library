@@ -1,7 +1,7 @@
 # database/
 
 The project database: PostgreSQL 16 + pgvector, run with Docker.
-Open Docker Desktop first, then run the scripts in Spyder.
+Start Docker, then run the Python scripts from the repository root or in Spyder.
 
 | File | What it does |
 |---|---|
@@ -10,5 +10,6 @@ Open Docker Desktop first, then run the scripts in Spyder.
 | `check_data.py` | Shows how many papers, authors and links are in the database. |
 | `reset_database.py` | Deletes the whole database (asks you to type yes). |
 | `sql/001_schema.sql` | Creates the tables, automatically, the first time the database starts. |
+| `sql/002_search_index.sql` | Creates the search table and indexes for vector and full-text retrieval. |
 
-Settings (port, password) are in `.env`. Full guide: [`docs/README_JulietteINGESTIONandDATABASE.md`](../docs/README_JulietteINGESTIONandDATABASE.md), section 2.
+Settings (port, password) are in `.env`. See the [setup guide](../docs/setup-guide.md) and [ingestion notes](../docs/dev_readmes/README_JulietteINGESTIONandDATABASE.md).

@@ -40,23 +40,10 @@ Both endpoints accept `k` from 1 to 100. All user-supplied query values are pass
 
 ## Setup
 
-1. Copy `.env.example` and `.env.example.api` values into `.env`.
-2. Start the database:
+Follow the [setup guide](../docs/setup-guide.md) to install the Python dependencies, start PostgreSQL and prepare the index. With the virtual environment active, run the API from the repository root.
 
 ```bash
-python database/start_database.py
-```
-
-3. Install dependencies:
-
-```bash
-python -m pip install -r requirements.txt -r requirements-api.txt
-```
-
-4. Start the API:
-
-```bash
-uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn api.main:app --port 8000
 ```
 
 Interactive documentation is available at `http://localhost:8000/docs`.

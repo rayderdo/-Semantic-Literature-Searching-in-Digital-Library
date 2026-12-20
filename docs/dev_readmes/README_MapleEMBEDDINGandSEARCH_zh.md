@@ -112,7 +112,7 @@ routes:  {"dense": {"rank": 3, "score": 0.71}, "keyword": {...}}   被哪几路�
 | `similar_works(work_id, k)` | 一篇论文的 id | 和它最相近的 k 篇（dense + sparse 两路，RRF 融合） | FR-05 "找相似论文" |
 | `popular_works(k)` | — | 被引次数最高的 k 篇 | FR-05 推荐 |
 
-给 API 用的完整说明（参数、`.env` 里的设置）：[`search/README.md`](../search/README.md)。
+给 API 用的完整说明（参数、`.env` 里的设置）：[`search/README.md`](../../search/README.md)。
 
 ## 测试结果（1000 篇）
 

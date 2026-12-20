@@ -118,7 +118,7 @@ routes:  {"dense": {"rank": 3, "score": 0.71}, "keyword": {...}}   which routes 
 | `similar_works(work_id, k)` | a paper id | the k papers closest to it (dense + sparse routes, RRF) | FR-05 "more like this paper" |
 | `popular_works(k)` | — | the k most-cited papers | FR-05 suggestions |
 
-Full details for the API (parameters, settings in `.env`): [`search/README.md`](../search/README.md).
+Full details for the API (parameters, settings in `.env`): [`search/README.md`](../../search/README.md).
 
 ## Test results (1,000 papers)
 

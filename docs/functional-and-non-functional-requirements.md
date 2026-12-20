@@ -1,8 +1,8 @@
-# Semantic Literature Search — Project Requirements
+# Functional and non-functional requirements
 
-The library helps students and researchers find computer science papers by describing a topic in their own words. The collection covers up to 25,000 of the most cited English-language articles with abstracts published between 2018 and 2025. OpenAlex supplies the records.
+The library helps students and researchers find computer science papers by describing a topic in their own words. The demo contains 1,000 articles from OpenAlex. The [setup guide](setup-guide.md) lists the software and data needed to run it.
 
-## Non-technical requirements
+## Functional requirements
 
 ### Finding and reading papers
 
@@ -18,16 +18,6 @@ The library helps students and researchers find computer science papers by descr
 | FR-08 | A paper should include a PDF link whenever the source provides one. |
 | FR-09 | Selecting an author must show their name, affiliation if available, publication and citation counts, and papers in the collection. Users must be able to sort these papers by date or citation count. |
 
-### Usability
-
-| ID | Requirement |
-|---|---|
-| NFR-03 | A first-time user must be able to submit a query and open a paper without instructions. |
-| NFR-04, NFR-08 | Users must be able to search, read results and navigate between papers and authors on a desktop computer. |
-| NFR-05 | The interface must distinguish an empty result set from a failed request and tell users when the search service is unavailable. |
-
-## Technical requirements
-
 ### Semantic search
 
 | ID | Requirement |
@@ -38,7 +28,29 @@ The library helps students and researchers find computer science papers by descr
 | FR-13 | When `rerank=true`, a second model must score the selected papers against the query. The API must sort by the new score and retain the original ranking score. |
 | FR-14 | If no papers match or the best cosine similarity falls below the configured threshold (default 0.40), the API must set `low_confidence=true`. It must return any available popular papers for the selected years separately in `suggestions`. |
 
-For a practical check of FR-10, search for `graph neural networks for drug discovery` and then `How can models that represent molecules as graphs help find new medicines?`. On a collection that covers the topic, check that each query returns at least one relevant paper in the first ten results. Read the abstracts to judge relevance. The two rankings may differ.
+### Search acceptance checks
+
+In [Swagger UI](http://localhost:8000/docs), use `GET /api/search` with `k=10`. To check FR-10, search for `graph neural networks for drug discovery` and then `How can models that represent molecules as graphs help find new medicines?`. On a collection that covers the topic, check that each query returns at least one relevant paper in the first ten results. Read the abstracts to judge relevance. The two rankings may differ.
+
+| Check | Expected result |
+|---|---|
+| Merging and year filters (FR-11, FR-12) | With `k=10`, `year_from=2022` and `year_to=2025`, the response contains at most ten papers with distinct `work_id` values. Every publication year falls within the range and results appear in descending order of `score`. |
+| Reranking (FR-13) | With `rerank=true`, each result has a `rerank_score` that determines its final position. The original score remains available as `rrf_score`. |
+| Low confidence (FR-14) | If `results` is empty or `best_similarity` falls below `SEARCH_MIN_SIMILARITY` (default 0.40), the API sets `low_confidence=true`. The `suggestions` field lists the most cited papers from the selected years, if available. |
+
+The browser applies **Best matches only** separately. It keeps papers whose cosine similarity is at least 80% of the highest similarity for that query. Users can browse popular papers under **Popular papers**.
+
+For a repeatable title lookup test, run `python search/evaluate.py`. The script searches for up to 200 indexed papers using their titles. It reports the share found in the first ten results (Recall@10) and the mean reciprocal rank (MRR). The paraphrase check above tests how well the search handles different wording.
+
+## Non-functional requirements
+
+### Usability
+
+| ID | Requirement |
+|---|---|
+| NFR-03 | A first-time user must be able to submit a query and open a paper without instructions. |
+| NFR-04, NFR-08 | Users must be able to search, read results and navigate between papers and authors on a desktop computer. |
+| NFR-05 | The interface must distinguish an empty result set from a failed request and tell users when the search service is unavailable. |
 
 ### Performance, security and compatibility
 

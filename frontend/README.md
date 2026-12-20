@@ -1,13 +1,13 @@
 # Academic Papers: Semantic Search — Frontend
 
-A React 18 + Vite single-page app for semantic literature search, talking to
+A React 19 + Vite single-page app for semantic literature search, talking to
 the FastAPI backend at `http://localhost:8000`.
 
 For the rest of the system:
 
-- [Backend API](../README.md)
-- [Database + ingestion](../README_JulietteINGESTIONandDATABASE.md)
-- [Embeddings + search](../README_MapleEMBEDDINGandSEARCH.md)
+- [Backend API](../api/README.md)
+- [Database + ingestion](../docs/dev_readmes/README_JulietteINGESTIONandDATABASE.md)
+- [Embeddings + search](../docs/dev_readmes/README_MapleEMBEDDINGandSEARCH.md)
 
 This file covers only the frontend: what it does, how it's structured, and
 why design decisions were made.
@@ -16,11 +16,11 @@ why design decisions were made.
 
 ## Quick start
 
-Requirements: Node 18+, backend running on port 8000.
+Use Node.js 22.13 or a later 22.x release and start the [backend on port 8000](../docs/setup-guide.md#start-the-application).
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
