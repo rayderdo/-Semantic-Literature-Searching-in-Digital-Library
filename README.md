@@ -2,15 +2,15 @@
 
 ## Introduction
 
-This digital library helps students and researchers find papers by asking a question in their own words. A search for *finding new medicines*, for example, can lead to papers whose authors use the term *drug discovery*.
+This digital library helps students and researchers find academic papers by asking a question in their own words. A search for *finding new medicines*, for example, will be able to lead to papers whose authors use the term *drug discovery*.
 
-The collection draws on OpenAlex and covers up to 25,000 of the most cited English-language computer science articles with abstracts published between 2018 and 2025.
+The collection draws on OpenAlex and currently covers 1000 of 25,000 most cited English-language computer science articles with abstracts published between 2018 and 2025.
 
 [User guide](docs/user-guide.md) · [Local setup](docs/technical-guide.md#local-setup) · [Project requirements](docs/requirements.md)
 
 ## Finding papers and authors
 
-In **Explore → Similarity searching**, enter `How can neural networks help find new medicines?` and select **Search**. You can narrow the publication years or clear **Best matches only** to see more results.
+In **Explore → Similarity searching**, enter your query and select **Search**. You can narrow the publication years or clear **Best matches only** to see more results.
 
 Select a title to read the abstract and browse **Similar papers**. Select an author's name to see their other publications. If you already know part of a title or name, use **Search specific** for suggestions as you type.
 
