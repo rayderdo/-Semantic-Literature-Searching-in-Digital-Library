@@ -11,7 +11,7 @@ export default function PagedList({ items, renderItem, emptyMessage }) {
   useEffect(() => { setPage(0); }, [items]);
 
   if (!items || items.length === 0) {
-    return emptyMessage ? <p className="text-normal">{emptyMessage}</p> : null;
+    return emptyMessage ? <p className="text-normal  text-center">{emptyMessage}</p> : null;
   }
 
   const total = items.length;

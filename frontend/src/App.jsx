@@ -986,7 +986,7 @@ export default function App() {
                       />
                     ))
                   ) : (
-                    <p className="text-small">No papers found for this author.</p>
+                    <p className="text-normal  text-center">No papers found for this author.</p>
                   )}
                 </>
               )}

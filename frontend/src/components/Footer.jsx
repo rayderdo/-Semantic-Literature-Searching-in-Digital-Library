@@ -115,7 +115,7 @@ export default function Footer() {
             https://github.com/rayderdo/-Semantic-Literature-Searching-in-Digital-Library
           </a>
           <p className="footer-description">
-            This web app is an academic team project created as a final assignment for the Content Management and Digital Library course. The database currently contains {paperCountText}, selected from the 25,000 most popular IT papers.
+            This web app is an academic team project created as a final assignment for the Content Management and Digital Library course. The database currently contains {paperCountText}, selected from the 25,000 most popular Computer Science papers from 2018 to 2025 in OpenAlex.
           </p>
           <div className="footer-institution">
             <p>Beijing Institute of Technology</p>
