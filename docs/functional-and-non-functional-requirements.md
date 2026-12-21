@@ -49,7 +49,7 @@ For a repeatable title lookup test, run `python search/evaluate.py`. The script 
 | ID | Requirement |
 |---|---|
 | NFR-03 | A first-time user must be able to submit a query and open a paper without instructions. |
-| NFR-04, NFR-08 | Users must be able to search, read results and navigate between papers and authors on a desktop computer, accounting for a varying browser window width. |
+| NFR-04 | Users must be able to search, read results and navigate between papers and authors on a desktop computer, accounting for a varying browser window width. |
 | NFR-05 | The interface must distinguish an empty result set from a failed request and tell users when the search service is unavailable. |
 | NFR-06 | The user must be able to go back and forth between loaded queries of different types without having to reload them. |
 
