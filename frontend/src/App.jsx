@@ -195,7 +195,6 @@ export default function App() {
 
   const [authorQuery, setAuthorQuery] = useState("");
   const [authorSelected, setAuthorSelected] = useState(initial.authorSelected);
-  const [authorOrder, setAuthorOrder] = useState("recent");
   const [authorResults, setAuthorResults] = useState(null);
   const [authorData, setAuthorData] = useState(null);
   const [authorWorksData, setAuthorWorksData] = useState(null);
@@ -377,7 +376,7 @@ export default function App() {
         if (authorSelected) {
           const [a, w] = await Promise.all([
             getAuthor(authorSelected.id, { signal: controller.signal }),
-            getAuthorWorks(authorSelected.id, { k: AUTHOR_WORKS_K, offset: AUTHOR_WORKS_OFFSET, order: authorOrder, signal: controller.signal }),
+            getAuthorWorks(authorSelected.id, { k: AUTHOR_WORKS_K, offset: AUTHOR_WORKS_OFFSET, order: "cited", signal: controller.signal }),
           ]);
           if (controller.signal.aborted) return;
           setAuthorData(a);
@@ -403,7 +402,7 @@ export default function App() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [authorQuery, authorSelected, specificSubMode, mode, authorOrder]);
+  }, [authorQuery, authorSelected, specificSubMode, mode]);
 
   function abortAllPending() {
     for (const tab of SUBMIT_TABS) {
@@ -757,12 +756,6 @@ export default function App() {
                         style={{ flex: 1, minWidth: 0 }}
                       />
                     </label>
-                    <label className="control-label">Sorting order:{" "}
-                      <select value={authorOrder} onChange={(e) => setAuthorOrder(e.target.value)}>
-                        <option value="recent">recency</option>
-                        <option value="cited">citations</option>
-                      </select>
-                    </label>
                     {authorSelected && (authorData?.name || authorSelected.name) && (
                       <p className="text-small" style={hintStyle}>
                         Showing details for: <b>{authorData?.name || authorSelected.name}</b>. Edit the search box to pick a different author.
@@ -946,7 +939,7 @@ export default function App() {
 
               {authorResults && (
                 <div style={{ marginBottom: "var(--sp-6)", padding: "var(--sp-4)", background: "var(--c-surface-raised)", border: "1px solid var(--c-border)", borderRadius: 8 }}>
-                  <h4>Select an author to view papers:</h4>
+                  <h4>Select an author to view papers (most-cited on top):</h4>
                   <PagedList
                     items={authorResults}
                     renderItem={(a) => (
@@ -958,7 +951,7 @@ export default function App() {
                           setAuthorResults(null);
                         }}
                       >
-                        <strong>{a.name}</strong> — {a.works_count ?? 0} papers · {a.cited_by_count ?? 0} citations · h-index {a.h_index ?? 0}
+                        <strong>{a.name}</strong> — {a.works_count ?? 0} papers · {a.cited_by_count ?? 0} citations
                       </div>
                     )}
                     emptyMessage="No authors found for that name."
