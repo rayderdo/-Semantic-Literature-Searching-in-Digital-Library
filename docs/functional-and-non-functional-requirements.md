@@ -16,7 +16,7 @@ The library helps students and researchers find computer science papers by descr
 | FR-06 | The home screen must open with the topic search ready to use. |
 | FR-07 | Users must be able to switch between topic search, popular papers and authors, and suggestions based on a partial title or author name. |
 | FR-08 | A paper should include a PDF link whenever the source provides one. |
-| FR-09 | Selecting an author must show their name, affiliation if available, publication and citation counts, and papers in the collection. Users must be able to sort these papers by date or citation count. |
+| FR-09 | Selecting an author must show their name, affiliation if available, publication and citation counts, and papers in the collection. |
 
 ### Semantic search
 
@@ -49,7 +49,7 @@ For a repeatable title lookup test, run `python search/evaluate.py`. The script 
 | ID | Requirement |
 |---|---|
 | NFR-03 | A first-time user must be able to submit a query and open a paper without instructions. |
-| NFR-04, NFR-08 | Users must be able to search, read results and navigate between papers and authors on a desktop computer. |
+| NFR-04 | Users must be able to search, read results and navigate between papers and authors on a desktop computer. |
 | NFR-05 | The interface must distinguish an empty result set from a failed request and tell users when the search service is unavailable. |
 
 ### Performance, security and compatibility
