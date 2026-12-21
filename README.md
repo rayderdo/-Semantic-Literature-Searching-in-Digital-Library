@@ -1,8 +1,8 @@
 # Semantic Literature Search in a Digital Library
 
-Students and researchers can search for academic papers in their own words. A question about *finding new medicines*, for example, can lead to papers that use the term *drug discovery*. The library also supports title and author lookups, related papers and citation rankings.
+Students and researchers can search for academic papers in their own words. The library also supports title and author lookups, related papers and citation rankings.
 
-We built this web application for the Content Management and Digital Library course at Beijing Institute of Technology. The team demo runs locally with **1,000 papers** selected from the 25,000 most cited English-language computer science articles with abstracts in OpenAlex for 2018–2025.
+We built this web application for the Content Management and Digital Library course at Beijing Institute of Technology in the autumn semester of 2026. The team demo runs locally with **1,000 papers** selected from the 25,000 most cited English-language computer science articles with abstracts in OpenAlex for 2018–2025.
 
 ## Contents
 
@@ -142,6 +142,7 @@ The repository root holds the Docker configuration, environment templates and Py
 ├── docker-compose.yml
 ├── requirements-api.txt
 └── requirements.txt
+(└── semantic_search.dump) - would be placed here for Docker compose up
 ```
 
 </details>
@@ -167,7 +168,7 @@ The [API reference](api/README.md) covers request parameters. A running local se
 - **Coverage.** The demo contains 1,000 computer science articles. Search uses titles and abstracts. Books, theses and the full text of PDFs are outside the collection.
 - **Results.** A topic query returns at most 100 papers. The interface shows 20 per page and filters weaker matches by default. Author statistics cover only the papers held locally.
 - **Local setup.** Docker Compose runs the database. The API and frontend run on the host, and the browser client points to `localhost:8000`. Loading the model for the first time and reranking on a CPU can take longer than an ordinary search.
-- **Reproducibility.** The exact demo collection requires the team's database dump, which is shared separately. A fresh OpenAlex import can produce a different selection as records and citation counts change.
+- **Reproducibility.** The exact demo collection requires the team's database dump, which is shared separately(details in [setup guide](docs/setup-guide.md)). A fresh OpenAlex import can produce a different selection as records and citation counts change.
 - **PDF access.** Publishers and repositories host the files. Their response headers and the browser's settings determine whether a PDF opens in a tab or downloads.
 
 ## Future development
@@ -186,7 +187,7 @@ A scheduled job could run both scripts in sequence. It would need to detect part
 
 ### Sharing a reproducible sample
 
-OpenAlex releases its metadata under CC0 and distributes abstracts as inverted indexes for legal reasons. Our importer reconstructs and stores the plain text. Before publishing a full dump, the team would need to check redistribution rights for those abstracts. A smaller release could list the demo's OpenAlex IDs and import date, with an import script that fetches those records by ID and rebuilds the index locally. [OpenAlex data reuse](https://help.openalex.org/access/pricing/) · [Abstract format](https://help.openalex.org/data/works/attributes/)
+OpenAlex releases its metadata under CC0 and distributes abstracts as inverted indexes for legal reasons. Our importer reconstructs and stores the plain text. Our team's semantic_search.dump also falls under CC0 and may become outdated, as OpenAlex updates and expands its collection. A smaller release could list the demo's OpenAlex IDs and import date, with an import script that fetches those records by ID and rebuilds the index locally. [OpenAlex data reuse](https://help.openalex.org/access/pricing/) · [Abstract format](https://help.openalex.org/data/works/attributes/)
 
 ## Development notes
 

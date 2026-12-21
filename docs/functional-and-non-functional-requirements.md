@@ -16,7 +16,7 @@ The library helps students and researchers find computer science papers by descr
 | FR-06 | The home screen must open with the topic search ready to use. |
 | FR-07 | Users must be able to switch between topic search, popular papers and authors, and suggestions based on a partial title or author name. |
 | FR-08 | A paper should include a PDF link whenever the source provides one. |
-| FR-09 | Selecting an author must show their name, affiliation if available, publication and citation counts, and papers in the collection. Users must be able to sort these papers by date or citation count. |
+| FR-09 | Selecting an author must show their name, affiliation if available, publication and citation counts, and papers in the collection. |
 
 ### Semantic search
 
@@ -49,8 +49,9 @@ For a repeatable title lookup test, run `python search/evaluate.py`. The script 
 | ID | Requirement |
 |---|---|
 | NFR-03 | A first-time user must be able to submit a query and open a paper without instructions. |
-| NFR-04, NFR-08 | Users must be able to search, read results and navigate between papers and authors on a desktop computer. |
+| NFR-04, NFR-08 | Users must be able to search, read results and navigate between papers and authors on a desktop computer, accounting for a varying browser window width. |
 | NFR-05 | The interface must distinguish an empty result set from a failed request and tell users when the search service is unavailable. |
+| NFR-06 | The user must be able to go back and forth between loaded queries of different types without having to reload them. |
 
 ### Performance, security and compatibility
 
@@ -58,7 +59,5 @@ For a repeatable title lookup test, run `python search/evaluate.py`. The script 
 |---|---|
 | NFR-01 | At least 95% of search requests must complete within 3 seconds under agreed test conditions. |
 | NFR-02 | The home screen and the paper and author views must display their main content within 2 seconds when the data is available. |
-| NFR-06 | The application should use parameterised SQL queries and prevent untrusted content from executing as scripts in the browser. |
-| NFR-07 | The main search and navigation features should work in current versions of Chrome, Firefox, Edge and Safari. |
-
-The response times are project targets. When reporting measurements, record the hardware and collection size, and measure model start-up and optional reranking separately.
+| NFR-07 | The application should use parameterised SQL queries and prevent untrusted content from executing as scripts in the browser. |
+| NFR-08 | The main search and navigation features should work in current versions of Chrome, Firefox, Edge and Safari. |
