@@ -678,7 +678,7 @@ export default function App() {
                         <label className="control-label">Min citations:{" "}<input type="number" value={popularAuthorsMinCitations} onChange={(e) => setPopularAuthorsMinCitations(e.target.value)} min="0" placeholder="optional" /></label>
                       </div>
                       <p className="text-small" style={hintStyle}>
-                        Year filter narrows both which authors appear AND their metrics (papers, citations, h-index computed from papers in range only). Leave blank for all-time. Min-citations filters the fetched list live (top 100 authors only).
+                        Year filter narrows both which authors appear AND their metrics (papers, citations computed from papers in range only). Leave blank for all-time. Min-citations filters the fetched list live (top 100 authors only).
                       </p>
                     </div>
                   </>
