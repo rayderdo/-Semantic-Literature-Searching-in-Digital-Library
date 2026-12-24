@@ -9,7 +9,7 @@ browse authors.
 > `project_structure.txt` was added 04.12.2026 — not important, can be deleted.
 
 ## Tech Stack
-- React 18 (JavaScript / JSX — no TypeScript)
+- React 19 (JavaScript / JSX — no TypeScript)
 - Vite (dev server + build; `port: 3000`, `strictPort: true`)
 - Plain `fetch` (all in `src/api/client.js`)
 - State via `useState` / `useEffect` / `useMemo` / `useRef` — no Redux, no

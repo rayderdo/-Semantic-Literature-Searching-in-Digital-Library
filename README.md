@@ -19,6 +19,8 @@ We built this web application for the Content Management and Digital Library cou
 
 Start with the [setup guide](docs/setup-guide.md) to install the dependencies, load a database and run the application. The [user guide](docs/user-guide.md) walks through a literature search, from the first question to related papers and author profiles. The [functional and non-functional requirements](docs/functional-and-non-functional-requirements.md) describe expected behaviour, search quality checks and performance targets.
 
+For quick familiarization with the project and **previews** of the web interface navigate to the [team's PPTX](<docs/Academic Papers_ Semantic Search PPT Final.pptx>).
+
 ## Architecture and technology stack
 
 The application prepares the collection before anyone searches it. OpenAlex supplies the records during import. Each search then runs against the local database.
